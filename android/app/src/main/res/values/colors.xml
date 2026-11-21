@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colores institucionales: mismos valores que frontend/src/assets/styles/tokens.css -->
+<resources>
+    <color name="verde_uptex">#0A7A3D</color>
+    <color name="verde_uptex_fuerte">#075E2F</color>
+    <color name="verde_suave">#E5F3EA</color>
+    <!-- La franja institucional no cambia en modo oscuro. -->
+    <color name="franja_verde">#0A7A3D</color>
+    <color name="lima_uptex">#7AB51D</color>
+    <color name="rojo_uptex">#C8102E</color>
+    <color name="gris_uptex">#9AA2A8</color>
+    <color name="sobre_primario">#FFFFFF</color>
+    <color name="fondo">#F4F6F5</color>
+    <color name="superficie">#FFFFFF</color>
+    <color name="texto">#161B1D</color>
+    <color name="texto_secundario">#59656A</color>
+    <color name="borde">#E2E7E4</color>
+    <color name="icono_fondo">#FFFFFF</color>
+    <color name="splash_fondo">#FFFFFF</color>
+</resources>

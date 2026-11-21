@@ -27,3 +27,12 @@ cloudflared.deb
 
 # Respaldos locales (contienen datos personales)
 /backups
+
+# Certificados TLS del proxy (la clave privada nunca se versiona)
+docker/nginx-proxy/certs/
+
+# IDE (JetBrains)
+.idea/
+
+# Let's Encrypt en el servidor (claves privadas y retos)
+docker/certbot/

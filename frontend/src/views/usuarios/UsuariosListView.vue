@@ -28,6 +28,15 @@
           >
             {{ fila.estado === 'activo' ? 'Suspender' : 'Reactivar' }}
           </AppButton>
+          <AppButton
+            v-if="fila.dos_factores && fila.uuid !== auth.usuario?.uuid"
+            tamano="sm"
+            variante="secundaria"
+            icono="escudo"
+            @click="restablecimiento2fa.fila = fila"
+          >
+            Quitar 2FA
+          </AppButton>
         </div>
       </template>
       <template #vacio>
@@ -47,6 +56,18 @@
           <AppButton type="submit" variante="peligro" :cargando="suspension.enviando">Suspender cuenta</AppButton>
         </div>
       </form>
+    </AppModal>
+
+    <AppModal :abierto="!!restablecimiento2fa.fila" titulo="Quitar verificación en dos pasos" @cerrar="restablecimiento2fa.fila = null">
+      <p class="form__nota">
+        <strong>{{ restablecimiento2fa.fila?.nombre }}</strong> podrá entrar solo con su contraseña hasta que vuelva a
+        activar la verificación en dos pasos desde «Mi perfil». Úsalo cuando la persona perdió su celular y sus
+        códigos de recuperación, después de confirmar su identidad. Queda registrado en la bitácora.
+      </p>
+      <div class="acciones-modal">
+        <AppButton type="button" variante="secundaria" @click="restablecimiento2fa.fila = null">Cancelar</AppButton>
+        <AppButton variante="peligro" :cargando="restablecimiento2fa.enviando" @click="confirmarRestablecimiento2fa">Quitar 2FA</AppButton>
+      </div>
     </AppModal>
 
     <AppModal :abierto="modalAbierto" titulo="Nuevo usuario" @cerrar="modalAbierto = false">
@@ -90,7 +111,7 @@ const columnas = [
     { key: 'email', label: 'Correo' },
     { key: 'rol', label: 'Rol', width: '160px' },
     { key: 'estado', label: 'Estado', width: '220px' },
-    { key: 'acciones', label: '', width: '220px' },
+    { key: 'acciones', label: '', width: '300px' },
 ];
 
 const auth = useAuthStore();
@@ -183,6 +204,21 @@ async function guardarEdicion() {
 }
 
 const suspension = reactive({ fila: null, motivo: '', enviando: false });
+const restablecimiento2fa = reactive({ fila: null, enviando: false });
+
+async function confirmarRestablecimiento2fa() {
+    restablecimiento2fa.enviando = true;
+    try {
+        await usuariosApi.restablecerDosFactores(restablecimiento2fa.fila.uuid);
+        toast.exito('Se quitó la verificación en dos pasos.');
+        restablecimiento2fa.fila = null;
+        await cargar();
+    } catch (e) {
+        toast.error(e.message);
+    } finally {
+        restablecimiento2fa.enviando = false;
+    }
+}
 
 function formatearFecha(iso) {
     return iso ? new Date(iso).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '';

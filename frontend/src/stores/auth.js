@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia';
 import authApi from '../api/auth';
+import { limpiarCachesPwa } from '../pwa/servicio';
+import { desactivarPush } from '../pwa/push';
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -16,10 +18,28 @@ export const useAuthStore = defineStore('auth', {
         esAdministrador: (state) => state.usuario?.rol === 'Administrador',
     },
     actions: {
+        /**
+         * Primer paso del login. Devuelve { requiere2fa: true } si la cuenta
+         * tiene verificación en dos pasos (aún NO hay sesión); si no, el usuario.
+         */
         async iniciarSesion(email, password) {
             this.cargando = true;
             try {
                 const { data } = await authApi.login(email, password);
+                if (data.data?.requiere_2fa) {
+                    return { requiere2fa: true };
+                }
+                this.usuario = data.data;
+                return this.usuario;
+            } finally {
+                this.cargando = false;
+            }
+        },
+        /** Segundo paso: { codigo } (app autenticadora) o { codigo_recuperacion }. */
+        async verificarDosFactores(payload) {
+            this.cargando = true;
+            try {
+                const { data } = await authApi.verificarDosFactores(payload);
                 this.usuario = data.data;
                 return this.usuario;
             } finally {
@@ -28,9 +48,15 @@ export const useAuthStore = defineStore('auth', {
         },
         async cerrarSesion() {
             try {
+                // Antes del logout (necesita la sesión): este navegador deja de recibir
+                // push de la cuenta, importante en equipos compartidos. Nunca lanza.
+                await desactivarPush();
                 await authApi.logout();
             } finally {
                 this.usuario = null;
+                // PWA: vacía las cachés del Service Worker (solo archivos públicos de
+                // la interfaz). No toca cookies ni la sesión del servidor; no bloquea.
+                limpiarCachesPwa();
             }
         },
         /**
@@ -41,7 +67,7 @@ export const useAuthStore = defineStore('auth', {
          */
         sincronizarPerfil(perfil) {
             if (!this.usuario || !perfil) return;
-            const campos = ['nombre', 'email', 'foto_url', 'ultimo_acceso', 'estado'];
+            const campos = ['nombre', 'email', 'foto_url', 'ultimo_acceso', 'estado', 'dos_factores'];
             for (const campo of campos) {
                 if (campo in perfil) this.usuario[campo] = perfil[campo];
             }

@@ -10,6 +10,13 @@ if [ ! -f .env ]; then
     exit 1
 fi
 
+# HTTPS: el proxy no arranca sin certificado. Si no hay uno (producción debe
+# colocar el real en docker/nginx-proxy/certs/), se genera uno autofirmado.
+if [ ! -f docker/nginx-proxy/certs/sgsi.crt ]; then
+    echo "==> No hay certificado TLS: generando uno autofirmado para uso local..."
+    ./scripts/generar-certificado-local.sh
+fi
+
 echo "==> Construyendo y levantando contenedores..."
 docker compose up -d --build
 
@@ -25,4 +32,4 @@ docker compose exec -T app php artisan migrate --seed --force
 echo "==> Creando usuario administrador inicial..."
 docker compose exec -T app php artisan sgsi:crear-admin
 
-echo "==> Listo. La aplicación está disponible en \${APP_URL:-http://localhost:8080}"
+echo "==> Listo. La aplicación está disponible en ${APP_URL:-https://localhost:8443}"

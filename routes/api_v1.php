@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DocumentoController;
 use App\Http\Controllers\Api\V1\EvidenciaController;
 use App\Http\Controllers\Api\V1\PerfilController;
+use App\Http\Controllers\Api\V1\DosFactoresController;
+use App\Http\Controllers\Api\V1\PushSuscripcionController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IncidenteController;
 use App\Http\Controllers\Api\V1\NotificacionController;
@@ -44,6 +46,10 @@ Route::prefix('v1')->group(function () {
            ->middleware('throttle:recuperacion-validar');
         Route::post('/login', [AuthController::class, 'login'])
            ->middleware(['throttle:10,1', \Illuminate\Session\Middleware\StartSession::class]);
+        // Segundo paso (2FA): además del límite por IP, el controlador anula el
+        // primer paso tras 5 códigos incorrectos.
+        Route::post('/login/2fa', [AuthController::class, 'verificarDosFactores'])
+           ->middleware(['throttle:10,1', \Illuminate\Session\Middleware\StartSession::class]);
 
         // AsegurarCuentaActiva: una cuenta suspendida pierde el acceso en su
         // siguiente petición, aunque tenga una sesión o token emitidos antes.
@@ -57,6 +63,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/perfil/foto', [PerfilController::class, 'subirFoto'])->middleware('throttle:perfil-foto');
         Route::delete('/perfil/foto', [PerfilController::class, 'eliminarFoto'])->middleware('throttle:perfil-foto');
         Route::put('/perfil/password', [PerfilController::class, 'cambiarPassword'])->middleware('throttle:perfil-password');
+        // Verificación en dos pasos de la cuenta propia.
+        Route::middleware('throttle:perfil-2fa')->group(function () {
+            Route::post('/perfil/2fa', [DosFactoresController::class, 'activar']);
+            Route::post('/perfil/2fa/confirmar', [DosFactoresController::class, 'confirmar']);
+            Route::post('/perfil/2fa/codigos-recuperacion', [DosFactoresController::class, 'regenerarCodigos']);
+            Route::post('/perfil/2fa/desactivar', [DosFactoresController::class, 'desactivar']);
+        });
 
         // Rutas fijas de activos ANTES de apiResource (si no, /activos/{activo} las capturaría).
         Route::get('/activos/tipos-tecnicos', [\App\Http\Controllers\Api\V1\TiposActivoController::class, 'index']);
@@ -126,6 +139,14 @@ Route::prefix('v1')->group(function () {
         Route::patch('/notificaciones/{notificacion}/leida', [NotificacionController::class, 'marcarLeida']);
         Route::post('/notificaciones/marcar-todas-leidas', [NotificacionController::class, 'marcarTodasLeidas']);
 
+        // Notificaciones push (Web Push) del dispositivo actual.
+        Route::middleware('throttle:20,1')->group(function () {
+            Route::get('/push/clave-publica', [PushSuscripcionController::class, 'clavePublica']);
+            Route::post('/push/suscripciones', [PushSuscripcionController::class, 'guardar']);
+            Route::delete('/push/suscripciones', [PushSuscripcionController::class, 'eliminar']);
+            Route::post('/push/prueba', [PushSuscripcionController::class, 'prueba'])->middleware('throttle:3,1');
+        });
+
         Route::get('/dashboard', [DashboardController::class, 'index']);
         Route::get('/dashboard/matriz-riesgo', [DashboardController::class, 'matrizRiesgo']);
         Route::get('/dashboard/graficas', [DashboardController::class, 'graficas']);
@@ -194,6 +215,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/usuarios', [UsuarioController::class, 'store']);
         Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update']);
         Route::patch('/usuarios/{usuario}/suspender', [UsuarioController::class, 'suspender']);
+        Route::patch('/usuarios/{usuario}/2fa/restablecer', [DosFactoresController::class, 'restablecer']);
 
         Route::get('/roles', [RolController::class, 'index']);
         Route::get('/permisos', [RolController::class, 'permisosDisponibles']);

@@ -1,6 +1,49 @@
+# ============================================================================
+# Proxy de entrada con TLS. Plantilla procesada por la imagen oficial de nginx
+# (envsubst al arrancar): ${APP_HTTPS_PORT} es el puerto HTTPS publicado en el
+# host (docker-compose.yml). Las variables propias de nginx ($host, $scheme…)
+# no se tocan porque no existen como variables de entorno.
+#
+# Certificado: docker/nginx-proxy/certs/sgsi.crt + sgsi.key
+#   - Local:      scripts/generar-certificado-local.sh (autofirmado)
+#   - Producción: certificado real (Let's Encrypt, institucional) con esos nombres.
+# ============================================================================
+
+# HTTP: solo redirige a HTTPS. Nada viaja en texto plano (credenciales, cookie
+# de sesión), así que tampoco se sirve contenido por este puerto.
 server {
     listen 80;
     server_name _;
+    server_tokens off;
+
+    # Única excepción: el reto HTTP-01 de Let's Encrypt (solo tokens públicos,
+    # sin datos del sistema). En producción, docker-compose.prod.yml monta aquí
+    # la carpeta webroot de certbot; en local la carpeta no existe y responde 404.
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://$host:${APP_HTTPS_PORT}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/certs/sgsi.crt;
+    ssl_certificate_key /etc/nginx/certs/sgsi.key;
+    # Solo TLS 1.2/1.3 con cifrados AEAD (perfil «intermediate» de Mozilla).
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
 
     client_max_body_size 25M;
 
@@ -24,8 +67,8 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()" always;
     add_header Cross-Origin-Opener-Policy "same-origin" always;
-    # HSTS: los navegadores lo ignoran por HTTP y lo aplican en cuanto el sitio
-    # se sirve por HTTPS. Sin includeSubDomains para no afectar otros
+    # HSTS: el sitio ya solo se sirve por HTTPS, así que el navegador recordará
+    # usar HTTPS durante un año. Sin includeSubDomains para no afectar otros
     # subdominios institucionales.
     add_header Strict-Transport-Security "max-age=31536000" always;
     # Content-Security-Policy construida a partir de lo que la SPA usa realmente:
@@ -65,6 +108,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # Host con puerto (p. ej. localhost:8443) para que Laravel genere URLs correctas.
+        proxy_set_header X-Forwarded-Host $http_host;
 
         proxy_set_header Connection "";
         proxy_http_version 1.1;
@@ -77,6 +122,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # Host con puerto (p. ej. localhost:8443) para que Laravel genere URLs correctas.
+        proxy_set_header X-Forwarded-Host $http_host;
 
         proxy_set_header Connection "";
         proxy_http_version 1.1;

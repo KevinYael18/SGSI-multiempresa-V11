@@ -71,6 +71,8 @@ COPY database/factories/ ./database/factories/
 COPY tests/ ./tests/
 COPY routes/api_v1.php ./routes/api.php
 COPY routes/web.php ./routes/web.php
+# Tareas programadas (schedule:work las ejecuta vía supervisord).
+COPY routes/console.php ./routes/console.php
 COPY resources/views/reportes/ ./resources/views/reportes/
 COPY resources/views/components/ ./resources/views/components/
 COPY resources/views/vendor/ ./resources/views/vendor/
@@ -108,6 +110,16 @@ RUN sed -i '/\$middleware->statefulApi();/a\        $middleware->trustProxies(at
 #     cualquier hora local que mandara el frontend (ej. al reportar un
 #     incidente con la hora actual).
 RUN sed -i "s#'timezone' => 'UTC',#'timezone' => 'America/Mexico_City',#" config/app.php
+
+# 6d-bis) `sed` no falla si el patrón no existe: si una versión futura del
+#     esqueleto cambia esas líneas, la imagen se construiría SIN sesión en la
+#     API (login roto) o con otra zona horaria. Se verifica y se detiene el build.
+RUN grep -q 'statefulApi()' bootstrap/app.php \
+    && grep -q "trustProxies(at: '\*')" bootstrap/app.php \
+    && grep -q 'Usuario as User' config/auth.php \
+    && grep -q "'timezone' => 'America/Mexico_City'" config/app.php \
+    && grep -q 'App\\Providers\\AuthServiceProvider::class' bootstrap/providers.php \
+    || { echo 'ERROR: el esqueleto de Laravel cambió y un parche del Dockerfile no se aplicó.' >&2; exit 1; }
 
 # 6e) Correo y recuperación de contraseña: Laravel 12 ignora MAIL_ENCRYPTION
 #     (solo lee MAIL_SCHEME); este script lo vuelve a respetar, exige STARTTLS

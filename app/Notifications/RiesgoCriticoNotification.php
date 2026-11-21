@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use App\Models\Riesgo;
 use App\Notifications\Channels\BaseDatosSgsiChannel;
+use App\Notifications\Channels\WebPushChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -21,7 +22,7 @@ class RiesgoCriticoNotification extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return [BaseDatosSgsiChannel::class, 'mail'];
+        return [BaseDatosSgsiChannel::class, WebPushChannel::class, 'mail'];
     }
 
     public function toBaseDatosSgsi(object $notifiable): array
@@ -42,7 +43,9 @@ class RiesgoCriticoNotification extends Notification implements ShouldQueue
             ->subject('SGSI UPTex — Riesgo crítico sin tratamiento')
             ->greeting("Hola {$notifiable->nombre},")
             ->line("Se detectó un riesgo crítico (#{$this->riesgo->id}) sin tratamiento asignado.")
-            ->action('Revisar riesgo', url("/riesgos/{$this->riesgo->id}"))
+            // La SPA no tiene ruta /riesgos/{id} (solo el listado, igual que el
+            // destino de la notificación push en ContenidoPush).
+            ->action('Revisar riesgos', url('/riesgos'))
             ->line('Por favor asigne un tratamiento (Mitigar, Transferir, Evitar o Aceptar) lo antes posible.');
     }
 }

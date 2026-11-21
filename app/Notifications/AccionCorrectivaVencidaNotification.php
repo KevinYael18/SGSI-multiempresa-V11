@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use App\Models\AccionCorrectiva;
 use App\Notifications\Channels\BaseDatosSgsiChannel;
+use App\Notifications\Channels\WebPushChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -21,7 +22,7 @@ class AccionCorrectivaVencidaNotification extends Notification implements Should
 
     public function via(object $notifiable): array
     {
-        return [BaseDatosSgsiChannel::class, 'mail'];
+        return [BaseDatosSgsiChannel::class, WebPushChannel::class, 'mail'];
     }
 
     public function toBaseDatosSgsi(object $notifiable): array
@@ -41,6 +42,8 @@ class AccionCorrectivaVencidaNotification extends Notification implements Should
             ->subject('SGSI UPTex — Acción correctiva vencida')
             ->greeting("Hola {$notifiable->nombre},")
             ->line("La acción correctiva #{$this->accion->id} bajo su responsabilidad venció el {$this->accion->fecha_compromiso->toDateString()}.")
-            ->action('Ver acción correctiva', url("/acciones-correctivas/{$this->accion->id}"));
+            // La SPA no tiene vista de detalle por acción (solo el listado, igual
+            // que el destino de la notificación push en ContenidoPush).
+            ->action('Ver acciones correctivas', url('/acciones-correctivas'));
     }
 }

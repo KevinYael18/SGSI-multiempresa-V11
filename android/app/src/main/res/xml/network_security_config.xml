@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PRODUCCIÓN: solo HTTPS y solo autoridades de certificación del sistema
+     (no se confía en certificados instalados por el usuario: evita intercepción MITM). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

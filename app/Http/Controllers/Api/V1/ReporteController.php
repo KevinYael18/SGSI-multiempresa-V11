@@ -31,7 +31,7 @@ class ReporteController extends Controller
 
         $pdf = $this->service->activosPdf($request->user()->id, $request->only('departamento_id'), $request->user());
 
-        return response($pdf, 200)->header('Content-Type', 'application/pdf');
+        return $this->respuestaPdf($pdf, 'activos');
     }
 
     #[OA\Get(path: '/api/v1/reportes/riesgos.pdf', tags: ['Reportes'], summary: 'Reporte PDF de riesgos con identidad institucional')]
@@ -39,9 +39,9 @@ class ReporteController extends Controller
     {
         $this->authorize('viewAny', Riesgo::class);
 
-        $pdf = $this->service->riesgosPdf($request->user()->id, $request->only('nivel_calculado'));
+        $pdf = $this->service->riesgosPdf($request->user()->id, $request->only('nivel_calculado'), $request->user());
 
-        return response($pdf, 200)->header('Content-Type', 'application/pdf');
+        return $this->respuestaPdf($pdf, 'riesgos');
     }
 
     #[OA\Get(path: '/api/v1/reportes/activos.xlsx', tags: ['Reportes'], summary: 'Reporte Excel de inventario de activos')]
@@ -119,9 +119,9 @@ class ReporteController extends Controller
             'riesgos_por_nivel' => $this->indicadores->riesgosPorNivel(),
         ];
 
-        $pdf = $this->service->indicadoresPdf($request->user()->id, $datos);
+        $pdf = $this->service->indicadoresPdf($request->user()->id, $datos, $request->user());
 
-        return response($pdf, 200)->header('Content-Type', 'application/pdf');
+        return $this->respuestaPdf($pdf, 'indicadores');
     }
 
     #[OA\Get(path: '/api/v1/reportes/indicadores.xlsx', tags: ['Reportes'], summary: 'Reporte Excel consolidado de indicadores ejecutivos')]
@@ -166,6 +166,15 @@ class ReporteController extends Controller
         $this->service->registrarExportacion($request->user()->id, 'indicadores', [], 'excel');
 
         return $this->descargarXlsx($hoja, 'reporte-indicadores.xlsx');
+    }
+
+    /** inline: el navegador lo abre en una pestaña (como antes) y al guardar usa el nombre correcto. */
+    private function respuestaPdf(string $pdf, string $modulo): Response
+    {
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . ReporteService::nombreArchivo($modulo) . '"',
+        ]);
     }
 
     private function descargarXlsx(Spreadsheet $hoja, string $nombreArchivo): Response

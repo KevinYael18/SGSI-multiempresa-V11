@@ -39,8 +39,30 @@
           <p>Ingresa con tu cuenta institucional para continuar.</p>
         </div>
 
-        <AppInput v-model="email" type="email" label="Correo institucional" placeholder="usuario@uptex.edu.mx" icono="correo" autocomplete="username" requerido autofocus />
-        <AppInput v-model="password" type="password" label="Contraseña" placeholder="••••••••••••" icono="candado" autocomplete="current-password" requerido />
+        <template v-if="paso === 'credenciales'">
+          <AppInput v-model="email" type="email" label="Correo institucional" placeholder="usuario@uptex.edu.mx" icono="correo" autocomplete="username" requerido autofocus />
+          <AppInput v-model="password" type="password" label="Contraseña" placeholder="••••••••••••" icono="candado" autocomplete="current-password" requerido />
+        </template>
+        <template v-else>
+          <p class="login__paso2">
+            {{ usarRecuperacion
+              ? 'Escribe uno de los códigos de recuperación que guardaste al activar la verificación en dos pasos.'
+              : 'Abre tu app autenticadora y escribe el código de 6 dígitos de SGSI UPTex.' }}
+          </p>
+          <AppInput
+            v-if="!usarRecuperacion"
+            v-model="codigo"
+            label="Código de verificación"
+            placeholder="123456"
+            icono="escudo"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            requerido
+            autofocus
+          />
+          <AppInput v-else v-model="codigo" label="Código de recuperación" placeholder="ABCDE-12345" icono="escudo" autocomplete="off" maxlength="11" requerido autofocus />
+        </template>
 
         <Transition name="alerta">
           <div v-if="error" class="login__error" role="alert">
@@ -50,10 +72,16 @@
         </Transition>
 
         <AppButton type="submit" :cargando="auth.cargando" class="login__boton">
-          Entrar
+          {{ paso === 'credenciales' ? 'Entrar' : 'Verificar' }}
           <AppIcon v-if="!auth.cargando" name="flecha" :size="18" class="login__boton-flecha" />
         </AppButton>
-        <RouterLink :to="{ name: 'olvide-password' }" class="login__olvide">¿Olvidaste tu contraseña?</RouterLink>
+        <RouterLink v-if="paso === 'credenciales'" :to="{ name: 'olvide-password' }" class="login__olvide">¿Olvidaste tu contraseña?</RouterLink>
+        <div v-else class="login__paso2-acciones">
+          <button type="button" class="login__enlace" @click="alternarRecuperacion">
+            {{ usarRecuperacion ? 'Usar el código de la app' : '¿No tienes tu celular? Usa un código de recuperación' }}
+          </button>
+          <button type="button" class="login__enlace" @click="volverACredenciales">Volver</button>
+        </div>
 
         <p class="login__pie">
           <AppIcon name="escudo" :size="14" />
@@ -84,14 +112,56 @@ const ui = useUiStore();
 const router = useRouter();
 const route = useRoute();
 
+// Paso del login: 'credenciales' (correo + contraseña) o 'codigo' (2FA).
+const paso = ref('credenciales');
+const codigo = ref('');
+const usarRecuperacion = ref(false);
+
+function irAlDestino() {
+    // Solo rutas internas de la SPA ("/algo"); se descarta "//dominio" o URLs absolutas.
+    const destino = typeof route.query.redirect === 'string' && /^\/(?!\/)/.test(route.query.redirect) ? route.query.redirect : null;
+    router.push(destino || { name: 'dashboard' });
+}
+
+function volverACredenciales(mensaje = '') {
+    paso.value = 'credenciales';
+    codigo.value = '';
+    usarRecuperacion.value = false;
+    password.value = '';
+    error.value = mensaje;
+}
+
+function alternarRecuperacion() {
+    usarRecuperacion.value = !usarRecuperacion.value;
+    codigo.value = '';
+    error.value = '';
+}
+
+async function enviarCredenciales() {
+    const resultado = await auth.iniciarSesion(email.value, password.value);
+    if (resultado?.requiere2fa) {
+        paso.value = 'codigo';
+        return;
+    }
+    irAlDestino();
+}
+
+async function enviarCodigo() {
+    const valor = codigo.value.trim();
+    await auth.verificarDosFactores(usarRecuperacion.value ? { codigo_recuperacion: valor } : { codigo: valor });
+    irAlDestino();
+}
+
 async function entrar() {
     error.value = '';
     try {
-        await auth.iniciarSesion(email.value, password.value);
-        // Solo rutas internas de la SPA ("/algo"); se descarta "//dominio" o URLs absolutas.
-        const destino = typeof route.query.redirect === 'string' && /^\/(?!\/)/.test(route.query.redirect) ? route.query.redirect : null;
-        router.push(destino || { name: 'dashboard' });
+        await (paso.value === 'credenciales' ? enviarCredenciales() : enviarCodigo());
     } catch (e) {
+        // Primer paso vencido o demasiados intentos: hay que volver a escribir la contraseña.
+        if (e.code === 'VERIFICACION_2FA_EXPIRADA') {
+            volverACredenciales(e.message);
+            return;
+        }
         error.value = e.message || 'No se pudo iniciar sesión.';
     }
 }
@@ -198,6 +268,13 @@ function celdaPatron(n) {
 .login__boton-flecha { transition: transform var(--transition-fast); }
 .login__boton:hover .login__boton-flecha { transform: translateX(3px); }
 .login__olvide { text-align: center; font-size: var(--text-sm); font-weight: 600; }
+.login__paso2 { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.5; }
+.login__paso2-acciones { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.login__enlace {
+    background: none; border: 0; padding: 4px; cursor: pointer;
+    color: var(--c-primary); font: inherit; font-size: var(--text-sm); font-weight: 600; text-align: center;
+}
+.login__enlace:hover { text-decoration: underline; }
 .login__pie {
     display: flex; align-items: flex-start; gap: 8px; margin: var(--space-2) 0 0; padding-top: var(--space-4);
     border-top: 1px solid var(--border); color: var(--text-subtle); font-size: var(--text-xs); line-height: 1.5;

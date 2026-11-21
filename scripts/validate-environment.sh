@@ -134,7 +134,7 @@ check "public/index.html existe (build copiado)" docker compose exec -T app test
 check "public/assets/ tiene archivos JS/CSS compilados" \
     bash -c "docker compose exec -T app sh -c 'ls public/assets/*.js public/assets/*.css' 2>/dev/null"
 check "index.html servido por Apache responde 200" \
-    curl -f -s -o /dev/null "http://localhost:${APP_PORT:-8080}/"
+    curl -k -f -s -o /dev/null "https://localhost:${APP_HTTPS_PORT:-8443}/"
 
 seccion "11. Rutas y cachés de Laravel"
 check "route:list responde sin error (rutas registradas)" \
@@ -146,7 +146,7 @@ advertir "event:list muestra los listeners genéricos (RegistraBitacora/GeneraNo
 
 seccion "12. Estado general de la aplicación"
 check "/api/health responde 200 con los 3 subsistemas en 'ok'" bash -c \
-    "curl -s http://localhost:${APP_PORT:-8080}/api/health | grep -q '\"ok\"'"
+    "curl -k -s https://localhost:${APP_HTTPS_PORT:-8443}/api/health | grep -q '\"ok\"'"
 check "Cola de trabajos (driver database) tiene tabla jobs" bash -c \
     "docker compose exec -T mysql mysql -u root -p'${DB_ROOT_PASSWORD}' -N -e \"SHOW TABLES FROM ${DB_DATABASE} LIKE 'jobs';\" | grep -q jobs"
 

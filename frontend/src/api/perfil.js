@@ -13,6 +13,11 @@ export default {
         });
     },
     eliminarFoto: () => http.delete('/v1/perfil/foto'),
+    // Verificación en dos pasos (las acciones sensibles piden la contraseña).
+    iniciarDosFactores: (password) => http.post('/v1/perfil/2fa', { password }),
+    confirmarDosFactores: (codigo) => http.post('/v1/perfil/2fa/confirmar', { codigo }),
+    regenerarCodigosRecuperacion: (password) => http.post('/v1/perfil/2fa/codigos-recuperacion', { password }),
+    desactivarDosFactores: (password) => http.post('/v1/perfil/2fa/desactivar', { password }),
     cambiarPassword: (datos) => http.put('/v1/perfil/password', {
         password_actual: datos.password_actual,
         password: datos.password,

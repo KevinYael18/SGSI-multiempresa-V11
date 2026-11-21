@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="verde_uptex">#34B36A</color>
+    <color name="verde_uptex_fuerte">#4CC47D</color>
+    <color name="verde_suave">#16281D</color>
+    <color name="sobre_primario">#05130A</color>
+    <color name="fondo">#0F1214</color>
+    <color name="superficie">#171B1E</color>
+    <color name="texto">#E8ECEE</color>
+    <color name="texto_secundario">#A2ACB2</color>
+    <color name="borde">#272D31</color>
+    <color name="splash_fondo">#0F1214</color>
+</resources>

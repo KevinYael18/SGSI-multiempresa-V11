@@ -68,9 +68,18 @@ class AuthService
 
         RateLimiter::clear($throttleKey);
         $this->usuarios->reiniciarIntentos($usuario);
-        event(new UsuarioAutenticado($usuario));
 
         return $usuario;
+    }
+
+    /**
+     * Inicio de sesión COMPLETO (contraseña y, si aplica, segundo factor).
+     * Separado de autenticar(): con 2FA activo la contraseña correcta aún no
+     * es un «login exitoso» para la bitácora.
+     */
+    public function registrarInicioSesion(Usuario $usuario): void
+    {
+        event(new UsuarioAutenticado($usuario));
     }
 
     /**

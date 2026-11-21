@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\ReporteService;
 use App\Models\ActivityLog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -56,9 +57,12 @@ class BitacoraController extends Controller
 
         $registros = $this->consultaFiltrada($request)->latest('created_at')->limit(self::LIMITE_EXPORTACION)->get();
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reportes.bitacora', ['registros' => $registros])->output();
+        $pdf = app(ReporteService::class)->bitacoraPdf($registros, $request->user());
 
-        return response($pdf, 200)->header('Content-Type', 'application/pdf');
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . ReporteService::nombreArchivo('bitacora') . '"',
+        ]);
     }
 
     #[OA\Get(path: '/api/v1/bitacora.xlsx', tags: ['Bitacora'], summary: 'Exporta la bitácora filtrada a Excel (máximo 5000 filas)')]

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Franja institucional (verde 40 % · lima 24 % · rojo 20 % · gris 16 %), igual que la franja de la web. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:width="160dp" android:height="6dp">
+    <item android:width="64dp" android:height="6dp" android:gravity="start|center_vertical">
+        <shape><solid android:color="@color/franja_verde" /></shape>
+    </item>
+    <item android:width="38dp" android:height="6dp" android:left="64dp" android:gravity="start|center_vertical">
+        <shape><solid android:color="@color/lima_uptex" /></shape>
+    </item>
+    <item android:width="32dp" android:height="6dp" android:left="102dp" android:gravity="start|center_vertical">
+        <shape><solid android:color="@color/rojo_uptex" /></shape>
+    </item>
+    <item android:width="26dp" android:height="6dp" android:left="134dp" android:gravity="start|center_vertical">
+        <shape><solid android:color="@color/gris_uptex" /></shape>
+    </item>
+</layer-list>

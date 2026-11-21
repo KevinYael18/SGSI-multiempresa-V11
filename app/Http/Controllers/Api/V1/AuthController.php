@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\EstadoUsuario;
+use App\Exceptions\CodigoDosFactoresInvalidoException;
+use App\Exceptions\CuentaSuspendidaException;
+use App\Exceptions\VerificacionDosFactoresExpiradaException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RestablecerPasswordRequest;
@@ -14,6 +18,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\Usuario;
 use App\Support\Bitacora;
 use App\Services\AuthService;
+use App\Services\DosFactoresService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +31,12 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class AuthController extends Controller
 {
-    private const MENSAJE_RECUPERACION = 'Si el correo pertenece a una cuenta de SGSI UPTex, recibirás en unos minutos un enlace para restablecer tu contraseña. '
+    /** Clave de sesión del primer paso superado (contraseña correcta, falta el 2FA). */
+    private const SESION_2FA = 'login.dos_factores';
+    private const MINUTOS_VIGENCIA_2FA = 5;
+    private const MAX_INTENTOS_2FA = 5;
+
+    private const MENSAJE_RECUPERACION ='Si el correo pertenece a una cuenta de SGSI UPTex, recibirás en unos minutos un enlace para restablecer tu contraseña. '
         . 'Si ya lo solicitaste, espera un minuto antes de pedir otro.';
 
     public function __construct(private readonly AuthService $authService)
@@ -51,8 +61,87 @@ class AuthController extends Controller
             $request->ip()
         );
 
+        if ($usuario->tieneDosFactores()) {
+            // Contraseña correcta pero SIN sesión: solo se recuerda, por unos
+            // minutos, quién superó el primer paso (nuevo ID contra fijación).
+            $request->session()->regenerate();
+            $request->session()->put(self::SESION_2FA, [
+                'id' => $usuario->id,
+                'expira' => now()->addMinutes(self::MINUTOS_VIGENCIA_2FA)->getTimestamp(),
+                'intentos' => 0,
+            ]);
+
+            return response()->json(['data' => ['requiere_2fa' => true]]);
+        }
+
+        return $this->completarInicioSesion($request, $usuario);
+    }
+
+    #[OA\Post(
+        path: '/api/v1/login/2fa',
+        tags: ['Auth'],
+        summary: 'Segundo paso del inicio de sesión: código TOTP o código de recuperación',
+        responses: [
+            new OA\Response(response: 200, description: 'Autenticado, cookie de sesión emitida'),
+            new OA\Response(response: 401, description: 'Sin primer paso vigente o demasiados intentos'),
+            new OA\Response(response: 422, description: 'Código incorrecto'),
+        ]
+    )]
+    public function verificarDosFactores(Request $request, DosFactoresService $dosFactores): JsonResponse
+    {
+        $datos = $request->validate([
+            'codigo' => ['nullable', 'string', 'max:10', 'required_without:codigo_recuperacion'],
+            'codigo_recuperacion' => ['nullable', 'string', 'max:20'],
+        ], ['codigo.required_without' => 'Escribe el código de 6 dígitos de tu app o un código de recuperación.']);
+
+        $pendiente = $request->session()->get(self::SESION_2FA);
+        $usuario = is_array($pendiente) && ($pendiente['expira'] ?? 0) >= now()->getTimestamp()
+            ? Usuario::query()->find($pendiente['id'] ?? null)
+            : null;
+        if ($usuario === null) {
+            $request->session()->forget(self::SESION_2FA);
+            throw new VerificacionDosFactoresExpiradaException();
+        }
+
+        // La cuenta pudo suspenderse entre el primer y el segundo paso.
+        if ($usuario->estado !== EstadoUsuario::Activo) {
+            $request->session()->forget(self::SESION_2FA);
+            throw new CuentaSuspendidaException();
+        }
+
+        if (!$dosFactores->verificarInicioSesion($usuario, $datos['codigo'] ?? null, $datos['codigo_recuperacion'] ?? null)) {
+            $this->registrarFalloDosFactores($request, $usuario, $pendiente);
+        }
+
+        $request->session()->forget(self::SESION_2FA);
+
+        return $this->completarInicioSesion($request, $usuario);
+    }
+
+    /** @param array{id:int, expira:int, intentos:int} $pendiente */
+    private function registrarFalloDosFactores(Request $request, Usuario $usuario, array $pendiente): never
+    {
+        $intentos = (int) $pendiente['intentos'] + 1;
+        Bitacora::registrar('usuarios', $usuario->id, null, 'update', [
+            'evento' => '2fa_fallido',
+            'intento' => $intentos,
+            'ip' => $request->ip(),
+        ]);
+
+        if ($intentos >= self::MAX_INTENTOS_2FA) {
+            $request->session()->forget(self::SESION_2FA);
+            throw new VerificacionDosFactoresExpiradaException();
+        }
+
+        $request->session()->put(self::SESION_2FA, array_merge($pendiente, ['intentos' => $intentos]));
+        throw new CodigoDosFactoresInvalidoException();
+    }
+
+    private function completarInicioSesion(Request $request, Usuario $usuario): JsonResponse
+    {
         Auth::login($usuario);
         $request->session()->regenerate();
+        $this->authService->registrarInicioSesion($usuario);
 
         return ApiResponse::item(new UsuarioResource($usuario->load('rol.permisos')));
     }

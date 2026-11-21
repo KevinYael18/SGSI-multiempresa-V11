@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use App\Models\DocumentoVersion;
 use App\Notifications\Channels\BaseDatosSgsiChannel;
+use App\Notifications\Channels\WebPushChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -21,7 +22,7 @@ class NuevaVersionNotification extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return [BaseDatosSgsiChannel::class, 'mail'];
+        return [BaseDatosSgsiChannel::class, WebPushChannel::class, 'mail'];
     }
 
     public function toBaseDatosSgsi(object $notifiable): array

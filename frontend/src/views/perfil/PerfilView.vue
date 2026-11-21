@@ -188,6 +188,11 @@
           </form>
         </AppCard>
       </div>
+
+      <div class="perfil__grid">
+        <DosFactoresCard :activo="perfil.dos_factores" @cambio="alCambiarDosFactores" />
+        <NotificacionesPushCard />
+      </div>
     </template>
 
     <AppModal :abierto="confirmarEliminarFoto" titulo="Eliminar fotografía" @cerrar="confirmarEliminarFoto = false">
@@ -210,6 +215,8 @@ import perfilApi from '../../api/perfil';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 import AppCard from '../../components/ui/AppCard.vue';
+import DosFactoresCard from '../../components/perfil/DosFactoresCard.vue';
+import NotificacionesPushCard from '../../components/perfil/NotificacionesPushCard.vue';
 import AppBadge from '../../components/ui/AppBadge.vue';
 import AppButton from '../../components/ui/AppButton.vue';
 import AppIcon from '../../components/ui/AppIcon.vue';
@@ -222,6 +229,12 @@ const toast = useToastStore();
 const route = useRoute();
 
 const perfil = ref(null);
+
+/** La tarjeta de 2FA avisa al activar/desactivar: se refleja sin recargar el perfil. */
+function alCambiarDosFactores(activo) {
+    perfil.value = { ...perfil.value, dos_factores: activo };
+    auth.sincronizarPerfil({ dos_factores: activo });
+}
 const cargando = ref(true);
 const errorCarga = ref('');
 

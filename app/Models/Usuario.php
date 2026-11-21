@@ -23,13 +23,18 @@ class Usuario extends Authenticatable
 
     protected $fillable = ['nombre', 'email', 'password_hash', 'rol_id', 'estado'];
 
-    protected $hidden = ['password_hash'];
+    protected $hidden = ['password_hash', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     protected $casts = [
         'estado' => EstadoUsuario::class,
         'ultimo_acceso' => 'datetime',
         'bloqueado_hasta' => 'datetime',
         'suspendido_at' => 'datetime',
+        // 2FA: el secreto se cifra con APP_KEY; los códigos de recuperación se
+        // guardan como hashes SHA-256 (un respaldo de la BD no permite usarlos).
+        'two_factor_secret' => 'encrypted',
+        'two_factor_recovery_codes' => 'array',
+        'two_factor_confirmado_at' => 'datetime',
     ];
 
     // Sanctum/Auth esperan getAuthPassword(); el campo se llama password_hash
@@ -73,6 +78,12 @@ class Usuario extends Authenticatable
     {
         return $this->bloqueado_hasta !== null && $this->bloqueado_hasta->isFuture();
     }
+    /** 2FA activo = secreto confirmado con un código de la app autenticadora. */
+    public function tieneDosFactores(): bool
+    {
+        return $this->two_factor_confirmado_at !== null && $this->two_factor_secret !== null;
+    }
+
     public function estaSuspendido(): bool
     {
         return $this->estado === EstadoUsuario::Suspendido;

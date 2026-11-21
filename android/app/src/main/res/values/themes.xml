@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Sgsi" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/verde_uptex</item>
+        <item name="colorOnPrimary">@color/sobre_primario</item>
+        <item name="colorPrimaryContainer">@color/verde_suave</item>
+        <item name="colorOnPrimaryContainer">@color/verde_uptex_fuerte</item>
+        <item name="colorSecondary">@color/verde_uptex_fuerte</item>
+        <item name="colorSurface">@color/superficie</item>
+        <item name="colorOnSurface">@color/texto</item>
+        <item name="colorOnSurfaceVariant">@color/texto_secundario</item>
+        <item name="colorOutline">@color/borde</item>
+        <item name="android:colorBackground">@color/fondo</item>
+        <item name="android:windowBackground">@color/superficie</item>
+    </style>
+
+    <!-- Pantalla de inicio (androidx.core:core-splashscreen) -->
+    <style name="Theme.Sgsi.Inicio" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_fondo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Sgsi</item>
+    </style>
+</resources>

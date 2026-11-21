@@ -61,4 +61,16 @@ class EventServiceProvider extends ServiceProvider
     {
         return false;
     }
+
+    /**
+     * Laravel 12 registra ADEMÁS su propio proveedor de eventos (ApplicationBuilder::withEvents),
+     * que autodescubre app/Listeners: sin esto cada listener de $listen corría dos
+     * veces (login duplicado en bitácora, intentos fallidos contados doble,
+     * notificaciones repetidas). Equivale a ->withEvents(false) en bootstrap/app.php.
+     */
+    public function register(): void
+    {
+        parent::register();
+        ServiceProvider::disableEventDiscovery();
+    }
 }

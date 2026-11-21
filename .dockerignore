@@ -6,4 +6,12 @@ node_modules
 frontend/dist
 frontend/node_modules
 .env
-backups
+backups# No forman parte de la imagen web (la imagen solo copia rutas concretas):
+# se excluyen para no enviar al builder la app Android, archivos del IDE,
+# la clave privada TLS ni volcados de base de datos.
+android
+.idea
+docker/nginx-proxy/certs
+*.sql
+*.sql.gz
+docker/certbot

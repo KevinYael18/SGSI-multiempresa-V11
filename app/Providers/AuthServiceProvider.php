@@ -97,7 +97,7 @@ class AuthServiceProvider extends ServiceProvider
         RateLimiter::for('ia-conocimiento', fn (Request $request) => Limit::perMinute(6)
             ->by('ia-conocimiento|' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
-        foreach (['perfil-datos' => 20, 'perfil-foto' => 10, 'perfil-password' => 6] as $nombre => $porMinuto) {
+        foreach (['perfil-datos' => 20, 'perfil-foto' => 10, 'perfil-password' => 6, 'perfil-2fa' => 10] as $nombre => $porMinuto) {
             RateLimiter::for($nombre, fn (Request $request) => Limit::perMinute($porMinuto)
                 ->by($nombre . '|' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
         }

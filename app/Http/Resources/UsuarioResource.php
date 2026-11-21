@@ -24,6 +24,8 @@ class UsuarioResource extends JsonResource
             ),
             'estado' => $this->estado->value,
             'ultimo_acceso' => $this->ultimo_acceso?->toIso8601String(),
+            // Verificación en dos pasos activa (nunca se expone el secreto).
+            'dos_factores' => $this->tieneDosFactores(),
             // Trazabilidad de la suspensión (solo se envía si la cuenta está suspendida).
             'suspension' => $this->when($this->estado === \App\Enums\EstadoUsuario::Suspendido, fn () => [
                 'desde' => $this->suspendido_at?->toIso8601String(),

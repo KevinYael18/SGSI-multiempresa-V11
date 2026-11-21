@@ -1,10 +1,12 @@
 <template>
   <RouterView />
+  <PwaAvisos />
 </template>
 
 <script setup>
 import { onMounted } from 'vue';
 import { useUiStore } from './stores/ui';
+import PwaAvisos from './components/pwa/PwaAvisos.vue';
 
 // El tema (claro/oscuro) se aplica aquí, ANTES de cualquier vista —
 // incluida LoginView, que no pasa por AppShell.vue. Antes solo se

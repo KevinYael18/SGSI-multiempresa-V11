@@ -82,4 +82,71 @@ return [
             'max_caracteres_documento' => (int) env('IA_RAG_MAX_CARACTERES', 400000),
         ],
     ],
+
+    // Notificaciones push (Web Push + VAPID): llegan al celular/PC aunque la
+    // app esté cerrada. Sin claves VAPID el envío push queda desactivado y
+    // las notificaciones siguen funcionando dentro del sistema y por correo.
+    // Generar claves: docker compose exec app php artisan sgsi:generar-claves-push
+    'web_push' => [
+        'clave_publica' => env('VAPID_PUBLIC_KEY'),
+        'clave_privada' => env('VAPID_PRIVATE_KEY'),
+        'sujeto' => env('VAPID_SUBJECT', 'mailto:sgsi@uptex.edu.mx'),
+        'ttl_segundos' => (int) env('WEB_PUSH_TTL', 86400),
+        // Solo se aceptan suscripciones de servicios push conocidos: el servidor
+        // hace POST a esa URL, así que un endpoint arbitrario sería un SSRF.
+        'hosts_permitidos' => [
+            'fcm.googleapis.com',                 // Chrome, Edge, Android
+            'updates.push.services.mozilla.com',  // Firefox
+            'web.push.apple.com',                 // Safari / iOS (PWA instalada)
+            '*.push.apple.com',
+            '*.notify.windows.com',               // Edge heredado / Windows
+        ],
+    ],
+
+    // Reportes PDF institucionales (dompdf). Colores = tokens del frontend
+    // (frontend/src/assets/styles/tokens.css) y del logo oficial de la UPTex.
+    'reportes' => [
+        'institucion' => 'Universidad Politécnica de Texcoco',
+        'sistema' => 'Sistema de Gestión de Seguridad de la Información (SGSI)',
+        'norma' => 'ISO/IEC 27001:2022',
+        'version' => env('REPORTES_VERSION', '1.0'),
+        'zona_horaria' => 'America/Mexico_City',
+        'logo' => resource_path('images/reportes/uptex-logo.png'),
+        'colores' => [
+            'primario' => '#0A7A3D',        // verde UPTex (--c-primary)
+            'primario_fuerte' => '#075E2F', // --c-primary-strong
+            'primario_suave' => '#E5F3EA',  // --c-primary-soft
+            'lima' => '#7AB51D',            // verde claro del logo (--c-lima)
+            'rojo' => '#C8102E',            // rojo del logo (--c-risk)
+            'gris' => '#8A8C8E',            // gris del logo
+            'tinta' => '#14181B',           // --c-ink
+            'texto_suave' => '#5B6670',
+            'borde' => '#D9DEDB',
+            'zebra' => '#F4F8F5',
+        ],
+        // Color sólido por nivel de riesgo (tarjetas y barras).
+        'colores_nivel' => [
+            'critico' => '#C8102E',
+            'alto' => '#D4541C',
+            'medio' => '#B86E00',
+            'bajo' => '#0A7A3D',
+        ],
+        // Insignias de color por nivel/estado: [texto, fondo].
+        'insignias' => [
+            'critico' => ['#FFFFFF', '#C8102E'],
+            'alto' => ['#FFFFFF', '#D4541C'],
+            'medio' => ['#5A3A00', '#FDE3A7'],
+            'bajo' => ['#0E5B2B', '#D6EFDD'],
+            'abierto' => ['#FFFFFF', '#C8102E'],
+            'en_analisis' => ['#5A3A00', '#FDE3A7'],
+            'contenido' => ['#FFFFFF', '#D4541C'],
+            'resuelto' => ['#0E5B2B', '#D6EFDD'],
+            'cerrado' => ['#FFFFFF', '#5B6670'],
+            'neutro' => ['#14181B', '#E8ECE9'],
+        ],
+        'clasificaciones' => [
+            'interno' => ['etiqueta' => 'USO INTERNO', 'color' => '#0A7A3D'],
+            'confidencial' => ['etiqueta' => 'CONFIDENCIAL', 'color' => '#C8102E'],
+        ],
+    ],
 ];

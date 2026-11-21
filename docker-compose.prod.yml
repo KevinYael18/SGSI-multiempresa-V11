@@ -1,0 +1,46 @@
+# ============================================================================
+# SGSI UPTex — Ajustes de PRODUCCIÓN (servidor con dominio público)
+#
+# Se aplica ENCIMA de docker-compose.yml; el archivo base no cambia y sigue
+# sirviendo para el entorno local:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Los scripts de scripts/deploy/ ya usan esta combinación (COMPOSE_FILE en
+# .env). Guía completa: docs/deployment/plan-despliegue-web.md
+# ============================================================================
+
+x-logs-acotados: &logs-acotados
+  # Sin límite, los logs de Docker crecen hasta llenar el disco del servidor.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  proxy:
+    restart: always
+    logging: *logs-acotados
+    volumes:
+      # Webroot del reto HTTP-01 de Let's Encrypt (scripts/deploy/certificado-letsencrypt.sh).
+      - ./docker/certbot/www:/var/www/certbot:ro
+
+  app:
+    restart: always
+    logging: *logs-acotados
+    environment:
+      # laravel.log crecía sin límite (canal "single"): un archivo por día, 14 días.
+      LOG_STACK: "${LOG_STACK:-daily}"
+      LOG_DAILY_DAYS: "${LOG_DAILY_DAYS:-14}"
+      # El esqueleto trae LOG_LEVEL=debug; en producción basta "info".
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+
+  mysql:
+    restart: always
+    logging: *logs-acotados
+    # Sin "ports": MySQL solo es accesible desde la red interna de Docker.
+
+  # Mailpit es un buzón de PRUEBAS: en producción no se levanta (el correo sale
+  # por el SMTP real definido en .env). Para usarlo: --profile mail-dev.
+  mailpit:
+    profiles: ["mail-dev"]
