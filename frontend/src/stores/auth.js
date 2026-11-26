@@ -31,6 +31,7 @@ export const useAuthStore = defineStore('auth', {
                     return { requiere2fa: true };
                 }
                 this.usuario = data.data;
+                useOrganizacionStore().aplicarSesion(data.data);
                 return this.usuario;
             } finally {
                 this.cargando = false;
@@ -42,6 +43,7 @@ export const useAuthStore = defineStore('auth', {
             try {
                 const { data } = await authApi.verificarDosFactores(payload);
                 this.usuario = data.data;
+                useOrganizacionStore().aplicarSesion(data.data);
                 return this.usuario;
             } finally {
                 this.cargando = false;
@@ -79,6 +81,7 @@ export const useAuthStore = defineStore('auth', {
             try {
                 const { data } = await authApi.me();
                 this.usuario = data.data;
+                useOrganizacionStore().aplicarSesion(data.data);
             } catch {
                 this.usuario = null;
             } finally {

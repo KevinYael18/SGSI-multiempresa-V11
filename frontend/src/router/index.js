@@ -96,6 +96,14 @@ const routes = [
             },
         ],
     },
+    // Multiempresa F1: elegir la organización activa (o aviso «sin organizaciones»).
+    // Requiere sesión, pero no una organización ya elegida.
+    {
+        path: '/seleccionar-organizacion',
+        name: 'seleccionar-organizacion',
+        component: () => import('../views/auth/SeleccionOrganizacionView.vue'),
+        meta: { requiereAuth: true, sinOrganizacion: true },
+    },
     // Asistente de configuración inicial: pantalla completa, solo para una
     // instalación nueva (organización sin configurar) y solo Administrador.
     {
@@ -138,12 +146,22 @@ router.beforeEach(async (to) => {
         return { name: 'login', query: { redirect: to.fullPath } };
     }
 
+    // Multiempresa F1: sin organización elegida (varias) o sin ninguna disponible,
+    // la única pantalla útil es el selector; el backend respondería 403 al resto.
+    const organizacion = useOrganizacionStore();
+    if (organizacion.necesitaSelector) {
+        if (to.name === 'seleccionar-organizacion') return true;
+        return { name: 'seleccionar-organizacion', query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : {} };
+    }
+    if (to.name === 'seleccionar-organizacion') {
+        return organizacion.puedeCambiar ? true : { name: 'dashboard' };
+    }
+
     if (to.meta.soloAdmin && !auth.esAdministrador) {
         return { name: 'dashboard' };
     }
 
     // Contexto de la organización (módulos activos y asistente inicial): una vez por sesión.
-    const organizacion = useOrganizacionStore();
     if (!organizacion.contextoCargado) {
         await organizacion.cargarContexto().catch(() => {});
     }

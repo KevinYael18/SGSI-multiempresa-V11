@@ -28,10 +28,25 @@ export function asegurarCookieCsrf() {
     return csrfPromise;
 }
 
+/**
+ * Multiempresa F1 (diseño §13.4): uuid de la organización con la que trabaja
+ * ESTA pestaña. Viaja en X-Organizacion-Esperada; si otra pestaña cambió la
+ * organización de la sesión, el backend responde 409 sin ejecutar nada.
+ * Es solo una comprobación: la organización activa la decide el servidor.
+ */
+let organizacionEsperada = null;
+export function fijarOrganizacionEsperada(uuid) {
+    organizacionEsperada = uuid || null;
+}
+
 http.interceptors.request.use(async (config) => {
     const metodosMutantes = ['post', 'put', 'patch', 'delete'];
     if (metodosMutantes.includes((config.method || '').toLowerCase())) {
         await asegurarCookieCsrf();
+    }
+    if (organizacionEsperada) {
+        config.headers = config.headers || {};
+        config.headers['X-Organizacion-Esperada'] = organizacionEsperada;
     }
     return config;
 });
@@ -73,6 +88,12 @@ http.interceptors.response.use(
         // SPA para refrescar el menú (el backend ya rechazó la petición).
         if (normalizado.code === 'MODULO_DESACTIVADO' && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('sgsi:modulo-desactivado', { detail: normalizado.details?.modulo }));
+        }
+        // Organización activa: cambió en otra pestaña (409), falta elegir una o la
+        // cuenta no tiene ninguna disponible. La SPA recarga o muestra el selector.
+        if (['CONTEXTO_CAMBIADO', 'SELECCION_ORGANIZACION_REQUERIDA', 'SIN_ORGANIZACIONES'].includes(normalizado.code)
+            && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('sgsi:contexto-organizacion', { detail: normalizado.code }));
         }
         if (normalizado.code === 'CUENTA_SUSPENDIDA' && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('sgsi:cuenta-suspendida', { detail: normalizado.message }));

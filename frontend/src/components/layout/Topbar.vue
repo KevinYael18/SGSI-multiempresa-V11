@@ -86,6 +86,11 @@
                 <span class="topbar__menu-icono"><AppIcon name="candado" :size="17" /></span>
                 <span class="topbar__menu-texto">Cambiar contraseña<small>Actualiza tus credenciales</small></span>
               </RouterLink>
+              <!-- Multiempresa F1: solo si la cuenta pertenece a más de una organización. -->
+              <RouterLink v-if="organizacion.puedeCambiar" :to="{ name: 'seleccionar-organizacion' }" class="topbar__menu-item" role="menuitem" @click="cerrarMenu()">
+                <span class="topbar__menu-icono"><AppIcon name="capas" :size="17" /></span>
+                <span class="topbar__menu-texto">Cambiar organización<small>{{ organizacion.activa?.nombre || 'Elige con cuál trabajar' }}</small></span>
+              </RouterLink>
               <button class="topbar__menu-item" role="menuitem" @click="ui.alternarTema($event)">
                 <span class="topbar__menu-icono"><AppIcon :name="ui.tema === 'light' ? 'luna' : 'sol'" :size="17" /></span>
                 <span class="topbar__menu-texto">{{ ui.tema === 'light' ? 'Modo oscuro' : 'Modo claro' }}</span>

@@ -4,6 +4,8 @@ import http from './http';
 export default {
     publica: () => http.get('/v1/organizacion/publica'),
     contexto: () => http.get('/v1/organizacion/contexto'),
+    // Multiempresa F1: activa otra organización de la que la cuenta es miembro.
+    cambiarActiva: (uuid) => http.post('/v1/contexto/organizacion', { organizacion: uuid }),
     obtener: () => http.get('/v1/organizacion'),
     actualizar: (datos) => http.put('/v1/organizacion', datos),
     avanzarAsistente: (paso) => http.patch('/v1/organizacion/asistente', { paso }),

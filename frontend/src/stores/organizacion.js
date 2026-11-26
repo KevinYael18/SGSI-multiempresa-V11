@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import organizacionApi from '../api/organizacion';
+import { fijarOrganizacionEsperada } from '../api/http';
 
 /**
  * Identidad y configuración de la organización en la SPA.
@@ -21,6 +22,12 @@ export const useOrganizacionStore = defineStore('organizacion', {
         modulosActivos: null,   // null = aún no se sabe (no se oculta nada)
         asistente: { pendiente: false, paso: 1, puede_configurar: false },
         contextoCargado: false,
+        // Multiempresa F1: organización activa de la sesión y organizaciones disponibles
+        // (las decide el backend en login y /me; la SPA solo las muestra).
+        activa: null,           // { uuid, nombre, nombre_corto } o null
+        disponibles: [],
+        requiereSeleccion: false,
+        sinOrganizaciones: false,
     }),
     getters: {
         nombreCorto: (s) => s.publica?.nombre_corto || NOMBRE_INICIAL,
@@ -30,6 +37,10 @@ export const useOrganizacionStore = defineStore('organizacion', {
         logo: (s) => (variante) => s.publica?.logos?.[variante] ?? null,
         logoOscuro: (s) => Boolean(s.publica?.logo_oscuro),
         moduloActivo: (s) => (clave) => !clave || s.modulosActivos === null || s.modulosActivos.includes(clave),
+        /** Hay más de una organización disponible: se ofrece «Cambiar organización». */
+        puedeCambiar: (s) => s.disponibles.length > 1,
+        /** La sesión aún no puede usar el sistema: falta elegir o no hay organizaciones. */
+        necesitaSelector: (s) => s.requiereSeleccion || s.sinOrganizaciones,
     },
     actions: {
         async cargarPublica() {
@@ -54,6 +65,26 @@ export const useOrganizacionStore = defineStore('organizacion', {
             this.modulosActivos = null;
             this.contextoCargado = false;
             this.asistente = { pendiente: false, paso: 1, puede_configurar: false };
+            this.aplicarSesion(null);
+        },
+        /** Datos de contexto que llegan con el usuario (login, 2FA, /me o cambio de organización). */
+        aplicarSesion(datos) {
+            this.activa = datos?.organizacion_activa ?? null;
+            this.disponibles = Array.isArray(datos?.organizaciones) ? datos.organizaciones : [];
+            this.requiereSeleccion = Boolean(datos?.requiere_seleccion_organizacion);
+            this.sinOrganizaciones = Boolean(datos?.sin_organizaciones);
+            fijarOrganizacionEsperada(this.activa?.uuid ?? null);
+        },
+        /**
+         * Activa otra organización. El backend valida la membresía y regenera la
+         * sesión. Quien llama recarga la página para no conservar en memoria datos
+         * de la organización anterior.
+         */
+        async cambiarOrganizacion(uuid) {
+            const { data } = await organizacionApi.cambiarActiva(uuid);
+            this.olvidarContexto();
+            this.aplicarSesion(data.data);
+            return data.data;
         },
         aplicarPublica(publica) {
             if (!publica) return;

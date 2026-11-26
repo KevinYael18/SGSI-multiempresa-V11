@@ -26,6 +26,20 @@ window.addEventListener('sgsi:modulo-desactivado', () => {
     if (router.currentRoute.value.meta?.modulo) router.replace({ name: 'dashboard' });
 });
 
+// Multiempresa F1: la organización activa cambió en otra pestaña (409) → se recarga
+// para trabajar con la nueva sin datos de la anterior en memoria. Falta elegir o no
+// hay organizaciones → se vuelve a leer la sesión y se muestra el selector.
+window.addEventListener('sgsi:contexto-organizacion', async (evento) => {
+    if (evento.detail === 'CONTEXTO_CAMBIADO') {
+        window.location.reload();
+        return;
+    }
+    const organizacion = useOrganizacionStore();
+    await useAuthStore().resolverSesion();
+    organizacion.contextoCargado = false;
+    if (router.currentRoute.value.name !== 'seleccionar-organizacion') router.replace({ name: 'seleccionar-organizacion' });
+});
+
 // Identidad de la organización (nombre, logo, tema) antes de montar: no bloquea;
 // si falla, se ve la identidad inicial de tokens.css.
 useOrganizacionStore().cargarPublica();
