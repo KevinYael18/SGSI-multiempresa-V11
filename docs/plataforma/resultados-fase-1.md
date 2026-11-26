@@ -152,3 +152,46 @@ git archive HEAD frontend | tar -x -C <tmp>; docker run --rm -v <tmp>/frontend:/
 ```
 
 El ensayo de migraciones y la pila completa siguen el procedimiento del [preflight](preflight-fase-1.md) §3.2, sobre el volcado de `~/Respaldos/SGSI-UPTex/f1-20261126T040718Z/`.
+
+## 9. Intervención en el entorno activo y prueba manual (2026-11-26, autorizada)
+
+**Autorización:** prueba manual de la F1 en el entorno activo, emitida por el responsable el 2026-11-26. Alcance: respaldo, las 2 migraciones de la F1 y la recreación **solo** de `sgsi-uptex-app`. Sin push, sin `main`, sin F2 y sin APK.
+
+| Etapa | Hora (UTC) | Resultado |
+|-------|------------|-----------|
+| Respaldo previo completo | 05:01:57 | `~/Respaldos/SGSI-UPTex/f1-prueba-manual-20261126T050157Z/`: BD, `storage_data` (con `.app_key`), `logs_data`, bundle de Git, `.env` y certificados (permisos 600/700), estado de los contenedores e ID de la imagen anterior. Manifiesto SHA-256 sin fallos |
+| Verificación del respaldo | 05:02 | restaurado en un entorno aislado (`--internal`, `tmpfs`): **63 tablas idénticas** (conteos y CHECKSUM), storage (12) y logs (10) idénticos archivo por archivo, y el bundle contiene `1d57a13` |
+| Imagen anterior conservada | 05:02 | etiqueta `sgsi-uptex-app:pre-f1-20261126` (`ad63c807…`) para poder volver atrás; no se borró ninguna imagen |
+| Imagen nueva | 05:02 | `docker compose build app` desde `1d57a13` → `1b67ad62…`; el contenedor en ejecución no se tocó |
+| Verificación previa a migrar | 05:03 | las 2 migraciones de la imagen son byte a byte las del repositorio y las ensayadas (`bc49838`); `migrate:status` contra la BD activa: **solo esas 2 pendientes**. `usuarios`, `roles` y `organizaciones` iguales que en la copia ensayada |
+| Migraciones | 05:03:20 | `migrate --force` con las **dos rutas explícitas** (contenedor de un solo uso sin `entrypoint`) → lote **12**. Resultado **idéntico al ensayo**: huella de esquema `4e371da0…`, CHECKSUM de `organizaciones` y `migrations` iguales a los de la copia; 9 membresías, 1 suspendida, 0 desincronizadas; 6 FK en RESTRICT. Ninguna otra tabla cambió (salvo `health_check_log`, volátil) |
+| Recreación | 05:03:36 | `docker compose up -d --no-deps --no-build app`: **solo** `sgsi-uptex-app`. `entrypoint`: «Nothing to migrate»; `healthy`. Proxy, MySQL y mailpit siguen con su inicio del 2026-11-25 18:40 UTC. No se tocaron volúmenes, redes, `.env` ni secretos. nginx vuelve a resolver `app` cada 10 s, así que no hubo que reiniciarlo |
+
+### 9.1 Pruebas
+
+| Prueba | Método | Resultado |
+|--------|--------|-----------|
+| SPA y rutas (`/`, `/login`, `/seleccionar-organizacion`) | HTTPS a través del proxy | 200; el bundle servido incluye el selector y `X-Organizacion-Esperada` |
+| PWA: `manifest.webmanifest`, `sw.js`, `offline.html` y assets | HTTPS a través del proxy | 200 (`application/manifest+json`); el Service Worker **nunca** guarda `/api` ni `/sanctum` (no hay contexto en la caché) |
+| Marca pública (`/organizacion/publica`, `tema.css`) | HTTPS | 200 |
+| CSRF y login | `csrf-cookie` 204; `POST /login` con un correo **inexistente** → 401 «Credenciales inválidas» | correcto, sin escribir nada en cuentas reales |
+| Sin sesión | `/me` y `/activos` | 401 |
+| **9 usuarios reales × 12 rutas habituales** (me, contexto, dashboard, activos, riesgos, incidentes, auditorías, documentos, controles, notificaciones, búsqueda, indicadores), solo GET | kernel HTTP de la aplicación en el contenedor activo, comparado con la **imagen anterior** en un contenedor efímero | **108 de 108 códigos idénticos antes y después** (permisos por rol sin cambios); identidad verificada en cada `/me`; los 8 activos con su organización asignada automáticamente |
+| Usuario suspendido (u122, además con borrado lógico) | igual | **403 `CUENTA_SUSPENDIDA` en las 12 rutas**, antes y después |
+| Pestaña con otra organización esperada | `X-Organizacion-Esperada` | correcta → 200; distinta → **409 `CONTEXTO_CAMBIADO`** |
+| Procesos | `ps` en el contenedor | Apache, `queue:work` y `schedule:work` en ejecución; `failed_jobs` = 0 |
+| Datos tras las pruebas | conteos y CHECKSUM de las 64 tablas | solo cambian `cache` (48 → 50), `health_check_log` y `sessions` (+7 sesiones **anónimas** creadas por las peticiones HTTP de la prueba, que caducan solas). **0** registros nuevos en `activity_log`; ningún dato de dominio cambió |
+
+### 9.2 Lo que NO pudo verificarse (pendiente: prueba humana)
+- **Login real en el navegador web y en la PWA instalada.** No hay credenciales disponibles: la contraseña de administrador del `.env` **ya no coincide** con la de su usuario (se comprobó con `Hash::check`, sin intentos de login). No se probaron contraseñas para no generar `login_fallido` ni bloqueos en cuentas reales.
+- **Selección explícita de organización en la interfaz.** UPTex tiene una sola organización, así que la SPA nunca muestra el selector. Llamar al endpoint escribiría en la bitácora real. El flujo está cubierto por las pruebas automatizadas (CTX-03 y CTX-05, ACC-02 y Vitest).
+
+**La F1 no se declara cerrada** hasta que el responsable complete la prueba humana de login en web y PWA.
+
+### 9.3 Rollback disponible
+1. `docker compose run --rm --no-deps -T --entrypoint php app artisan migrate:rollback --step=1 --force` (deshace el lote 12: las 2 migraciones de la F1; ensayado en copia).
+2. `docker tag sgsi-uptex-app:pre-f1-20261126 sgsi-uptex-app:latest && docker compose up -d --no-deps --no-build app`.
+3. Si hiciera falta: restaurar desde el respaldo `f1-prueba-manual-20261126T050157Z`.
+
+### 9.4 Observaciones
+- Las excepciones de dominio esperadas (`CuentaSuspendida`, `ContextoCambiado`) se registran con nivel ERROR en `laravel.log`. Es un comportamiento anterior a la F1 (el historial tenía 53 de `CuentaSuspendida`). No se cambió.
