@@ -2,11 +2,14 @@
 
 > **Fecha:** 2026-11-26 (UTC) · **Rama:** `feature/multiempresa-f1` (local, **sin upstream y sin push**) · base `793d3f4` (commit documental) sobre `09e5708`.
 > **Autorización:** IF-11, otorgada por el responsable del proyecto el 2026-11-26: F1 solo en local, commits locales en esta rama, sin push, sin despliegue y sin F2.
+> **Estado: F1 CERRADA el 2026-11-26** (§10), tras la prueba manual del responsable en web y PWA. La F2 **no** está iniciada ni autorizada.
 > **Referencias:** [plan](plan-implementacion-multiempresa.md) (F1 y dependencias F1–F2) · [diseño](diseno-arquitectonico-multiempresa.md) §10, §11, §13 y §34 · ADR-02, ADR-06, ADR-24 y ADR-25 · [preflight](preflight-fase-1.md).
 
 ## 1. Resultado
 
-La F1 está **implementada y verificada en local**. Se cumplen todos los criterios de aceptación salvo uno: la **prueba manual de login en web y PWA**. Esa prueba exige reconstruir y recrear el contenedor activo `sgsi-uptex-app`, lo que cambia el entorno activo y **necesita una autorización expresa** que todavía no se ha dado (§7). La F2 **no** se ha iniciado.
+**Estado final (2026-11-26): F1 CERRADA.** Se cumplen todos los criterios de aceptación, incluida la prueba manual de login en web y PWA, que hizo el responsable en el entorno activo (§10). La F2 **no** se ha iniciado.
+
+*Estado anterior (registro):* la F1 estaba implementada y verificada en local, a falta de la prueba manual en web y PWA, que requería autorización para el entorno activo. Se autorizó y se hizo según el §9 y el §10.
 
 | Verificación | Resultado |
 |--------------|-----------|
@@ -107,7 +110,7 @@ Antes de los ensayos se tomó un **respaldo nuevo** fuera del proyecto: `~/Respa
 | Con una sola organización el login de UPTex no cambia | ✅ | ACC-01; pila completa (§4); Vitest |
 | Pruebas ACC-01…04, CTX-01…05, MEM-02, MEM-04, MEM-06, MEM-07 | ✅ | §3.4 |
 | Suite base sin cambiar expectativas (R-01) | ✅ | 373 anteriores siguen en verde sin modificarse |
-| **Prueba manual de login en web y PWA** | ⏳ **pendiente de autorización** | requiere reconstruir el contenedor activo (§7) |
+| **Prueba manual de login en web y PWA** | ✅ (2026-11-26) | intervención autorizada (§9) y prueba humana del responsable (§10) |
 
 ## 6. Desviaciones y precisiones respecto al plan (todas dentro del alcance de la F1)
 
@@ -130,7 +133,7 @@ Ninguna desviación contradice las ADR. D-1 y D-4 se resuelven en las fases indi
 
 | Riesgo | Situación | Mitigación o siguiente paso |
 |--------|-----------|-----------------------------|
-| La prueba manual en web y PWA no se ha hecho | el contenedor activo ejecuta código **anterior** (ni siquiera incluye la IA contextual de `09e5708`) | requiere **autorización** para reconstruir `sgsi-uptex-app` desde la rama y **aplicar las 2 migraciones a la BD activa** (aditivas y reversibles), con un respaldo inmediatamente antes (§4). Sin esa autorización la F1 no se valida en el entorno real |
+| ~~La prueba manual en web y PWA no se ha hecho~~ | **resuelto (2026-11-26):** contenedor reconstruido desde la rama y 2 migraciones aplicadas (§9); prueba humana correcta (§10) | — |
 | Sesiones abiertas al desplegar | sin organización en la sesión: se activa la única membresía en la siguiente petición (D-5) | cubierto por la pila completa y ACC-01 |
 | En la F1 la BD no garantiza que el rol de la membresía sea de su organización | aceptado en ADR-24 | una sola organización real; MT-03B en la F2 |
 | Desincronización `usuarios` ↔ membresía | invariante por transacción, probado (MEM-07) | se verifica de nuevo antes de MT-03 (F2) |
@@ -182,11 +185,11 @@ El ensayo de migraciones y la pila completa siguen el procedimiento del [preflig
 | Procesos | `ps` en el contenedor | Apache, `queue:work` y `schedule:work` en ejecución; `failed_jobs` = 0 |
 | Datos tras las pruebas | conteos y CHECKSUM de las 64 tablas | solo cambian `cache` (48 → 50), `health_check_log` y `sessions` (+7 sesiones **anónimas** creadas por las peticiones HTTP de la prueba, que caducan solas). **0** registros nuevos en `activity_log`; ningún dato de dominio cambió |
 
-### 9.2 Lo que NO pudo verificarse (pendiente: prueba humana)
+### 9.2 Lo que no pudo verificarse en la intervención (resuelto en el §10)
 - **Login real en el navegador web y en la PWA instalada.** No hay credenciales disponibles: la contraseña de administrador del `.env` **ya no coincide** con la de su usuario (se comprobó con `Hash::check`, sin intentos de login). No se probaron contraseñas para no generar `login_fallido` ni bloqueos en cuentas reales.
 - **Selección explícita de organización en la interfaz.** UPTex tiene una sola organización, así que la SPA nunca muestra el selector. Llamar al endpoint escribiría en la bitácora real. El flujo está cubierto por las pruebas automatizadas (CTX-03 y CTX-05, ACC-02 y Vitest).
 
-**La F1 no se declara cerrada** hasta que el responsable complete la prueba humana de login en web y PWA.
+En ese momento la F1 no se declaró cerrada. La prueba humana se completó después (§10).
 
 ### 9.3 Rollback disponible
 1. `docker compose run --rm --no-deps -T --entrypoint php app artisan migrate:rollback --step=1 --force` (deshace el lote 12: las 2 migraciones de la F1; ensayado en copia).
@@ -195,3 +198,45 @@ El ensayo de migraciones y la pila completa siguen el procedimiento del [preflig
 
 ### 9.4 Observaciones
 - Las excepciones de dominio esperadas (`CuentaSuspendida`, `ContextoCambiado`) se registran con nivel ERROR en `laravel.log`. Es un comportamiento anterior a la F1 (el historial tenía 53 de `CuentaSuspendida`). No se cambió.
+
+## 10. Cierre formal de la F1 (2026-11-26)
+
+### 10.1 Prueba manual del responsable (entorno activo, `https://localhost:8443`)
+
+| Prueba | Resultado informado |
+|--------|---------------------|
+| Login web | ✅ correcto |
+| Acceso directo al dashboard (sin selector) | ✅ correcto |
+| Navegación por activos | ✅ correcta |
+| Navegación por riesgos | ✅ correcta |
+| Navegación por incidentes | ✅ correcta |
+| Acceso al perfil | ✅ correcto |
+| Login en la PWA | ✅ correcto |
+| Navegación en la PWA | ✅ correcta |
+| Selector de organizaciones | ✅ no aparece, como corresponde a una sola organización |
+| Opción «Cambiar organización» en el menú | ✅ no aparece |
+| Cierre de sesión | ✅ correcto |
+
+### 10.2 Criterio de aceptación de la F1 (plan)
+
+| Criterio | Estado | Evidencia |
+|----------|--------|-----------|
+| Suite completa en verde | ✅ | Pest 394 ✓ / 5 omitidas; Vitest 137 ✓ (§1) |
+| Matriz F1 en verde | ✅ | ACC-01…04, CTX-01…05, MEM-02, MEM-04, MEM-06, MEM-07 (§3.4) |
+| Invariante de membresías (9 = 9, mismo rol) | ✅ | ensayo (§4) y BD activa (§9) |
+| Prueba manual de login en web y PWA | ✅ | §10.1 |
+| Sin regresiones | ✅ | 108/108 respuestas idénticas antes y después (§9.1) y prueba humana (§10.1) |
+
+**La F1 queda cerrada.** Resultado esperado del plan alcanzado: la sesión conoce su organización y todo lo demás sigue igual.
+
+### 10.3 Estado al cierre
+- **Código:** rama local `feature/multiempresa-f1`, sin upstream y **sin push**. `main` y `feature/configurable-sgsi-platform` sin cambios; GitHub (`v10/main`) sigue en `09e5708`.
+- **Entorno activo:** `sgsi-uptex-app` con la imagen de la F1 (`1b67ad62…`); la imagen anterior está conservada como `sgsi-uptex-app:pre-f1-20261126`. BD con 64 tablas y 64 migraciones (lote 12 = MT-01 y MT-04).
+- **Respaldo previo verificado:** `~/Respaldos/SGSI-UPTex/f1-prueba-manual-20261126T050157Z/`. El rollback sigue disponible (§9.3).
+- **Riesgos que pasan a la F2:**
+  - durante la F1 la BD no garantiza que el rol de la membresía sea de su organización (ADR-24; lo resuelve MT-03B);
+  - el invariante `usuarios` ↔ membresía se verifica antes de MT-03;
+  - MEM-04 se repetirá con el endpoint de revocación;
+  - PD-02 debe resolverse antes de la F2.
+- **Fuera de las fases:** la contraseña de administrador del `.env` no coincide con la del usuario 115 (no afecta al sistema). Las excepciones de dominio esperadas se registran con nivel ERROR (comportamiento anterior a la F1).
+- **Siguiente paso:** la **F2 requiere una autorización independiente**. No se ha iniciado.

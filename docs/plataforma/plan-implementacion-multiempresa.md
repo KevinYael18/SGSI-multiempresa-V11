@@ -1,7 +1,7 @@
 # Plan de implementación — Plataforma multiempresa
 
 > Especificación: [diseno-arquitectonico-multiempresa.md](diseno-arquitectonico-multiempresa.md) · Decisiones: [ADR](decisiones-arquitectonicas-multiempresa.md).
-> **Estado: no iniciado.** **Revisión 1.1 (2026-11-25):** diseño aprobado; decisiones P-1…P-7 incorporadas. **Revisión 1.2 (2026-11-26):** resultado del [preflight](preflight-fase-1.md): P-8 (membresía con FK de rol simple en la F1 y compuesta en la F2; invitaciones a la F2), P-9 (`RESTRICT` en `accesos_soporte`; MT-13 en la F9b), P-10 (APK fuera de prioridades), 63 tablas ([línea base](linea-base-uptex.md)). La F1 comienza solo cuando se cumplan los [criterios de inicio](#criterios-para-autorizar-el-inicio-de-la-fase-1).
+> **Estado: F1 cerrada (2026-11-26); F2 y siguientes no iniciadas.** **Revisión 1.1 (2026-11-25):** diseño aprobado; decisiones P-1…P-7 incorporadas. **Revisión 1.2 (2026-11-26):** resultado del [preflight](preflight-fase-1.md): P-8 (membresía con FK de rol simple en la F1 y compuesta en la F2; invitaciones a la F2), P-9 (`RESTRICT` en `accesos_soporte`; MT-13 en la F9b), P-10 (APK fuera de prioridades), 63 tablas ([línea base](linea-base-uptex.md)). La F1 comienza solo cuando se cumplan los [criterios de inicio](#criterios-para-autorizar-el-inicio-de-la-fase-1).
 > **Reglas que aplican a todas las fases:**
 > - sin commit, push ni despliegue sin autorización;
 > - sin dependencias nuevas (todo con Laravel nativo);
@@ -53,7 +53,7 @@ flowchart LR
 - **Resultado esperado:** autorización para la fase 1.
 
 ## F1 · Organizaciones, membresías y contexto
-- **Estado (2026-11-26):** **implementada y verificada en local** en `feature/multiempresa-f1` ([resultados](resultados-fase-1.md)). Falta solo la prueba manual en web y PWA, que requiere autorización para reconstruir el contenedor activo.
+- **Estado: CERRADA (2026-11-26).** Implementada en `feature/multiempresa-f1`, aplicada al entorno activo local con autorización (respaldo verificado, MT-01 y MT-04 en el lote 12, solo `sgsi-uptex-app` recreado) y validada con la prueba manual del responsable en web y PWA ([resultados](resultados-fase-1.md) §9 y §10). Sin push.
 - **Objetivo:** organización activa resuelta y validada en el servidor, **sin cambiar todavía** la autorización, los roles ni los datos de dominio.
 - **Requisitos previos:** F0 (IF-01…IF-11).
 - **Decisión que la condiciona:** P-8 / ADR-24. La relación membresía–rol es **simple** en esta fase. La F1 no toca `roles` (MT-03 es de la F2) ni crea invitaciones (MT-05 es de la F2).
@@ -270,7 +270,7 @@ Orden dentro de la F2: **MT-02 → MT-03 → MT-03B → MT-05 → MT-12**. MT-03
 | Fase | Evidencia obligatoria para cerrar |
 |------|-----------------------------------|
 | F0 | Restauración probada, línea base firmada, ADR aceptadas |
-| F1 | 9 = 9 membresías con el mismo rol que `usuarios`; ACC, CTX, MEM-02/04/06/07 en verde; FK de rol **simple** |
+| F1 | 9 = 9 membresías con el mismo rol que `usuarios`; ACC, CTX, MEM-02/04/06/07 en verde; FK de rol **simple** · **cerrada el 2026-11-26** |
 | F2 | R-03 en verde; 0 comparaciones por nombre de rol; FK de rol **compuesta** (MT-03B) con MEM-03 y MEM-08 en verde; SUSM, SUSG, MULTI, 2FA y R2FA en verde |
 | F3 | Herramientas con pruebas propias |
 | F4 | `verificar-aislamiento` = 0; conteos = línea base; anomalías = A1–A7 exactas |
