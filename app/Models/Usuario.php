@@ -49,6 +49,47 @@ class Usuario extends Authenticatable
         return $this->belongsTo(Rol::class);
     }
 
+    /** Multiempresa F1: pertenencias de esta identidad a organizaciones (ADR-02). */
+    public function membresias(): HasMany
+    {
+        return $this->hasMany(Membresia::class);
+    }
+
+    /**
+     * Membresías que permiten trabajar: membresía activa en una organización
+     * operable (diseño §11.1). La cuenta global activa la verifica AsegurarCuentaActiva.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, Membresia>
+     */
+    public function membresiasOperables(): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->membresias()
+            ->where('estado', \App\Enums\EstadoMembresia::Activa->value)
+            ->whereHas('organizacion', fn ($q) => $q->where('estado', \App\Enums\EstadoOrganizacion::Activa->value))
+            ->with('organizacion')
+            ->orderBy('organizacion_id')
+            ->get();
+    }
+
+    /**
+     * Guardado atómico: la sincronización de la membresía (booted) ocurre en la
+     * MISMA transacción que el alta o el cambio del usuario (plan F1, ADR-24).
+     */
+    public function save(array $options = []): bool
+    {
+        return \Illuminate\Support\Facades\DB::transaction(fn () => parent::save($options));
+    }
+
+    protected static function booted(): void
+    {
+        static::created(fn (Usuario $usuario) => app(\App\Services\Organizacion\SincronizacionMembresiaPrincipal::class)->alCrear($usuario));
+        static::updated(function (Usuario $usuario) {
+            if ($usuario->wasChanged(['rol_id', 'estado'])) {
+                app(\App\Services\Organizacion\SincronizacionMembresiaPrincipal::class)->alActualizar($usuario);
+            }
+        });
+    }
+
     public function departamentosConAlcance(): BelongsToMany
     {
         return $this->belongsToMany(Departamento::class, 'user_department_scope', 'usuario_id', 'departamento_id');

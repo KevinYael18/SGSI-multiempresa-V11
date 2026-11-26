@@ -27,7 +27,23 @@ class Organizacion extends Model
         'preferencias' => 'array',
         'configurada_en' => 'datetime',
         'asistente_paso' => 'integer',
+        // Multiempresa F1 (MT-01). No es fillable: solo cambia por procesos de plataforma.
+        'estado' => \App\Enums\EstadoOrganizacion::class,
+        'estado_cambiado_en' => 'datetime',
+        'baja_programada_para' => 'date',
+        'limites' => 'array',
     ];
+
+    /** ¿Sus miembros pueden trabajar en ella? (diseño multiempresa §10.2). */
+    public function esOperable(): bool
+    {
+        return ($this->estado ?? \App\Enums\EstadoOrganizacion::Activa)->operable();
+    }
+
+    public function membresias(): HasMany
+    {
+        return $this->hasMany(Membresia::class);
+    }
 
     public function marcas(): HasMany
     {
