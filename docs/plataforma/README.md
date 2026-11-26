@@ -17,6 +17,7 @@ Evolución del SGSI UPTex hacia una plataforma que cualquier organización puede
 | [anomalias-preexistentes-uptex.md](anomalias-preexistentes-uptex.md) | Línea base de archivos de UPTex antes de migrar (P-2): 7 ausencias aceptadas con sus metadatos, 7 archivos con hash y 1 huérfano; reglas de detención |
 | [linea-base-uptex.md](linea-base-uptex.md) | Línea base **cuantitativa** de la BD de UPTex antes de migrar (IF-06): 63 tablas con conteos, `CHECKSUM TABLE`, versión y huella del esquema, y criterios de comparación |
 | [preflight-fase-1.md](preflight-fase-1.md) | Verificación de los criterios de inicio de la F1 (IF-04…IF-10), respaldo y restauración probados, y decisiones P-8…P-10 |
+| [resultados-fase-1.md](resultados-fase-1.md) | **Fase 1 implementada (local):** membresías, contexto organizacional y selector; migraciones, pruebas, ensayos sobre copias de UPTex, desviaciones y riesgos pendientes |
 | [pruebas.md](pruebas.md) | Pruebas ejecutadas, resultados, problemas corregidos y lo que no se probó |
 
 Estado: implementado y probado en local (rama `feature/configurable-sgsi-platform`). **No desplegado** en el servidor de Azure y **sin commit**.

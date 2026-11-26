@@ -53,6 +53,7 @@ flowchart LR
 - **Resultado esperado:** autorización para la fase 1.
 
 ## F1 · Organizaciones, membresías y contexto
+- **Estado (2026-11-26):** **implementada y verificada en local** en `feature/multiempresa-f1` ([resultados](resultados-fase-1.md)). Falta solo la prueba manual en web y PWA, que requiere autorización para reconstruir el contenedor activo.
 - **Objetivo:** organización activa resuelta y validada en el servidor, **sin cambiar todavía** la autorización, los roles ni los datos de dominio.
 - **Requisitos previos:** F0 (IF-01…IF-11).
 - **Decisión que la condiciona:** P-8 / ADR-24. La relación membresía–rol es **simple** en esta fase. La F1 no toca `roles` (MT-03 es de la F2) ni crea invitaciones (MT-05 es de la F2).
@@ -64,15 +65,15 @@ flowchart LR
 - **Cambios en BD:** MT-01, MT-04 (aditivos y reversibles). **Ninguno** en `roles`, `usuarios` ni en las tablas de dominio.
 - **Riesgos:** romper el login; contexto residual; desincronización de rol entre `usuarios` y la membresía.
 - **Checklist:**
-  - [ ] Nombres de las migraciones nuevas comprobados contra las 62 registradas (0 choques).
-  - [ ] Cada migración ensayada **antes** sobre una copia restaurada del volcado real (procedimiento del preflight §3.2), no solo sobre la BD de pruebas, cuyo esquema no tiene 13 tablas de producción.
-  - [ ] Línea base y respaldo **recapturados** inmediatamente antes de la primera migración; diferencias solo en las clases U y V ([linea-base-uptex.md](linea-base-uptex.md) §6).
-  - [ ] 9 membresías = 9 usuarios (incluido el suspendido con borrado lógico), cada una con `rol_id = usuarios.rol_id` (suspendidos → `suspendida`).
-  - [ ] `UNIQUE(organizacion_id, usuario_id)` creada y probada.
-  - [ ] Ninguna FK nueva hacia `usuarios` con `SET NULL` o `CASCADE` (ADR-25).
-  - [ ] Con una sola organización, el login de UPTex no cambia para el usuario (activación automática).
-  - [ ] Pruebas nuevas: ACC-01…04, CTX-01…05, MEM-02, MEM-04, MEM-06, MEM-07 (con dos organizaciones de **fábrica**, nunca reales).
-  - [ ] Suite base sin cambios de expectativas (R-01).
+  - [x] Nombres de las migraciones nuevas comprobados contra las 62 registradas (0 choques).
+  - [x] Cada migración ensayada **antes** sobre una copia restaurada del volcado real (procedimiento del preflight §3.2), no solo sobre la BD de pruebas, cuyo esquema no tiene 13 tablas de producción.
+  - [x] Línea base y respaldo **recapturados** inmediatamente antes de la primera migración; diferencias solo en las clases U y V ([linea-base-uptex.md](linea-base-uptex.md) §6).
+  - [x] 9 membresías = 9 usuarios (incluido el suspendido con borrado lógico), cada una con `rol_id = usuarios.rol_id` (suspendidos → `suspendida`).
+  - [x] `UNIQUE(organizacion_id, usuario_id)` creada y probada.
+  - [x] Ninguna FK nueva hacia `usuarios` con `SET NULL` o `CASCADE` (ADR-25).
+  - [x] Con una sola organización, el login de UPTex no cambia para el usuario (activación automática).
+  - [x] Pruebas nuevas: ACC-01…04, CTX-01…05, MEM-02, MEM-04, MEM-06, MEM-07 (con dos organizaciones de **fábrica**, nunca reales).
+  - [x] Suite base sin cambios de expectativas (R-01).
 - **Criterio de aceptación:** suite completa en verde, matriz F1 en verde, invariante de membresías (9 = 9, mismo rol) y prueba manual de login en **web y PWA**. Para la prueba manual hay que reconstruir la imagen activa desde la rama de la F1, lo que **cambia el entorno activo y requiere autorización en ese momento**.
 - **Rollback:** quitar el middleware de las rutas (despliegue anterior); `migrate:rollback` de MT-04 y MT-01 (tablas y columnas nuevas, sin datos de dominio).
 - **Resultado esperado:** la sesión conoce su organización; todo lo demás sigue igual.
