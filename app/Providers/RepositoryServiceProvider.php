@@ -64,5 +64,9 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->scoped(\App\Services\Organizacion\OrganizacionService::class);
         $this->app->scoped(\App\Services\Organizacion\ModuloService::class);
         $this->app->scoped(\App\Services\Marca\MarcaService::class);
+
+        // Multiempresa F1: organización activa de la petición o del job (diseño §13.1).
+        // scoped(): se reinicia en cada petición y en cada job, sin contexto residual.
+        $this->app->scoped(\App\Support\ContextoOrganizacion::class);
     }
 }

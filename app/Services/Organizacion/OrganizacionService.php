@@ -14,10 +14,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Punto único de acceso a la organización que usa la plataforma.
  *
- * Hoy la instalación atiende a UNA organización (fila «principal»). Toda
- * lectura pasa por actual(); para una evolución multi-organización bastaría
- * con resolver aquí la organización (por dominio o por usuario) sin tocar a
- * quienes consumen este servicio.
+ * Toda lectura pasa por actual(). Desde la F1 multiempresa, en las peticiones
+ * autenticadas devuelve la organización ACTIVA de la sesión (ContextoOrganizacion);
+ * fuera de ellas, la organización de la instalación (ver actual()).
  */
 class OrganizacionService
 {
@@ -49,6 +48,17 @@ class OrganizacionService
 
     public function actual(): Organizacion
     {
+        // Multiempresa F1 (diseño §13.1): en una petición autenticada la
+        // organización es la del contexto validado por ResolverOrganizacionActiva.
+        $contexto = app(\App\Support\ContextoOrganizacion::class)->organizacion();
+        if ($contexto !== null) {
+            return $contexto;
+        }
+
+        // Sin contexto (páginas públicas de marca, jobs, scheduler y consola) se
+        // conserva el comportamiento anterior: la organización de la instalación.
+        // Esos procesos reciben un contexto explícito en F7 (jobs) y F9 (marca
+        // pública, ADR-23); hasta entonces solo existe una organización real.
         if ($this->enMemoria !== null) {
             return $this->enMemoria;
         }
@@ -115,6 +125,8 @@ class OrganizacionService
     public function olvidar(): void
     {
         $this->enMemoria = null;
+        // La organización del contexto es la misma fila: se recarga para no servir datos viejos.
+        app(\App\Support\ContextoOrganizacion::class)->organizacion()?->refresh();
         CacheVersionado::invalidar('organizacion');
     }
 }

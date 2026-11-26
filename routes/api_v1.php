@@ -64,9 +64,22 @@ Route::prefix('v1')->group(function () {
         Route::post('/login/2fa', [AuthController::class, 'verificarDosFactores'])
            ->middleware(['throttle:10,1', \Illuminate\Session\Middleware\StartSession::class]);
 
+        // Multiempresa F1: sesión sin organización exigida (diseño §11.3). Aquí se
+        // consulta el contexto (/me), se elige la organización o se cierra la sesión
+        // aunque la cuenta pertenezca a varias organizaciones o a ninguna.
+        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\ResolverOrganizacionActiva::class.':opcional'])->group(function () {
+            Route::post('/logout', [AuthController::class, 'logout']);
+            Route::get('/me', [AuthController::class, 'me']);
+            Route::post('/contexto/organizacion', [\App\Http\Controllers\Api\V1\ContextoOrganizacionController::class, 'cambiar'])
+                ->middleware('throttle:30,1');
+        });
+
         // AsegurarCuentaActiva: una cuenta suspendida pierde el acceso en su
         // siguiente petición, aunque tenga una sesión o token emitidos antes.
-        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class])->group(function () {
+        // ResolverOrganizacionActiva (multiempresa F1, ADR-06): toda ruta de negocio
+        // exige una membresía activa en una organización operable, validada en cada
+        // petición, y rechaza con 409 una pestaña que esperaba otra organización.
+        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\ResolverOrganizacionActiva::class])->group(function () {
         // ---- Configuración de la organización (lectura de contexto: cualquier usuario;
         //      todo lo demás: Gate 'gestionar-configuracion' = Administrador) ----
         Route::get('/organizacion/contexto', [OrganizacionController::class, 'contexto']);
@@ -94,8 +107,6 @@ Route::prefix('v1')->group(function () {
         Route::delete('/organizacion/unidades/{departamento}', [UnidadOrganizacionalController::class, 'destroy']);
         Route::post('/roles', [RolController::class, 'store']);
         Route::delete('/roles/{rol}', [RolController::class, 'destroy']);
-        Route::post('/logout', [AuthController::class, 'logout']);
-        Route::get('/me', [AuthController::class, 'me']);
 
         // Módulo «Mi perfil»: siempre sobre el usuario autenticado (sin IDs en la ruta).
         Route::get('/perfil', [PerfilController::class, 'show']);

@@ -13,8 +13,10 @@ use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RestablecerPasswordRequest;
 use App\Http\Requests\SolicitarRecuperacionRequest;
 use App\Http\Requests\ValidarTokenRecuperacionRequest;
-use App\Http\Resources\UsuarioResource;
 use App\Http\Responses\ApiResponse;
+use App\Http\Responses\RespuestaSesion;
+use App\Services\Organizacion\SelectorOrganizacion;
+use App\Support\ContextoOrganizacion;
 use App\Models\Usuario;
 use App\Support\Bitacora;
 use App\Services\AuthService;
@@ -143,7 +145,11 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $this->authService->registrarInicioSesion($usuario);
 
-        return ApiResponse::item(new UsuarioResource($usuario->load('rol.permisos')));
+        // Multiempresa F1 (diseño §11.3): con una sola membresía operable la
+        // organización se activa sola; con varias, la SPA muestra el selector.
+        $membresia = app(SelectorOrganizacion::class)->activarTrasInicioSesion($request, $usuario);
+
+        return RespuestaSesion::crear($request, $usuario, $membresia);
     }
 
     #[OA\Post(path: '/api/v1/logout', tags: ['Auth'], summary: 'Cierra la sesión actual')]
@@ -159,7 +165,8 @@ class AuthController extends Controller
     #[OA\Get(path: '/api/v1/me', tags: ['Auth'], summary: 'Usuario autenticado actual')]
     public function me(Request $request): JsonResponse
     {
-        return ApiResponse::item(new UsuarioResource($request->user()->load('rol.permisos')));
+        // El contexto lo resolvió ResolverOrganizacionActiva (modo opcional).
+        return RespuestaSesion::crear($request, $request->user(), app(ContextoOrganizacion::class)->membresia());
     }
 
     #[OA\Post(
