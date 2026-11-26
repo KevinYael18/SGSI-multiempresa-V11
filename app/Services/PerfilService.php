@@ -160,8 +160,8 @@ class PerfilService
         $ok = function_exists('imagewebp') ? imagewebp($destino, null, 85) : imagejpeg($destino, null, 88);
         $binario = (string) ob_get_clean();
 
-        imagedestroy($origen);
-        imagedestroy($destino);
+        // Sin imagedestroy(): desde PHP 8.0 no hace nada (GdImage se libera solo)
+        // y PHP 8.5 lo marca como obsoleto.
 
         if (!$ok || $binario === '') {
             throw ValidationException::withMessages(['foto' => 'No se pudo procesar la imagen. Intenta con otro archivo.']);
@@ -193,7 +193,6 @@ class PerfilService
         if ($rotada === false) {
             return $imagen;
         }
-        imagedestroy($imagen);
 
         return $rotada;
     }

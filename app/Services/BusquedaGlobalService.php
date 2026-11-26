@@ -65,6 +65,15 @@ class BusquedaGlobalService
     /** Ejecuta la consulta del módulo solo si el usuario tiene `viewAny` sobre él. */
     private function siPuedeVer(Usuario $usuario, string $modelo, callable $consulta): Collection
     {
+        // Plataforma configurable: tampoco se busca en módulos desactivados.
+        $modulo = [
+            \App\Models\Activo::class => 'activos', \App\Models\Riesgo::class => 'riesgos', \App\Models\Incidente::class => 'incidentes',
+            \App\Models\Auditoria::class => 'auditorias', \App\Models\Documento::class => 'documentos', \App\Models\ControlIso::class => 'cumplimiento',
+        ][$modelo] ?? null;
+        if ($modulo !== null && ! app(\App\Services\Organizacion\ModuloService::class)->estaActivo($modulo)) {
+            return collect();
+        }
+
         return $usuario->can('viewAny', $modelo) ? $consulta() : collect();
     }
 

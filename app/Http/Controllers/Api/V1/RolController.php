@@ -70,4 +70,53 @@ class RolController extends Controller
             'permisos' => $rol->permisos()->pluck('clave'),
         ]]);
     }
+    /** Roles del sistema: los usan reglas del dashboard y de la seguridad; no se eliminan ni se renombran. */
+    private const ROLES_BASE = ['Administrador', 'Auditor', 'Consulta', 'Director', 'Responsable de Activo', 'Responsable SGSI'];
+
+    /**
+     * Rol adicional adaptado a la organización (p. ej. «Responsable de riesgos»).
+     * Nace con los permisos indicados (mínimo privilegio: sin permisos si no se
+     * indica ninguno). Nunca puede llamarse como un rol base, porque
+     * «Administrador» recibe acceso total vía Gate::before.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        Gate::authorize('gestionar-roles');
+        $datos = $request->validate([
+            'nombre' => ['required', 'string', 'min:3', 'max:60', 'regex:/^[\pL\pN ._-]+$/u', 'unique:roles,nombre', function ($atributo, $valor, $fallar) {
+                if (in_array(mb_strtolower(trim((string) $valor)), array_map('mb_strtolower', self::ROLES_BASE), true)) {
+                    $fallar('Ese nombre está reservado para un rol del sistema.');
+                }
+            }],
+            'descripcion' => ['nullable', 'string', 'max:255'],
+            'permisos' => ['sometimes', 'array'],
+            'permisos.*' => ['integer', 'exists:permisos,id'],
+        ]);
+        $rol = Rol::query()->create(['nombre' => trim($datos['nombre']), 'descripcion' => $datos['descripcion'] ?? null]);
+        $rol->permisos()->sync($datos['permisos'] ?? []);
+        \App\Support\Bitacora::registrar('roles', $rol->id, $request->user()->id, 'create', [
+            'evento' => 'rol_creado', 'nombre' => $rol->nombre, 'permisos' => $rol->permisos()->pluck('clave')->sort()->values()->all(),
+        ]);
+
+        return response()->json(['data' => [
+            'id' => $rol->id, 'nombre' => $rol->nombre, 'descripcion' => $rol->descripcion, 'permisos' => $rol->permisos()->pluck('clave'),
+        ]], 201);
+    }
+
+    /** Solo roles adicionales y sin usuarios asignados (no se deja a nadie sin rol). */
+    public function destroy(Request $request, Rol $rol): JsonResponse
+    {
+        Gate::authorize('gestionar-roles');
+        if (in_array($rol->nombre, self::ROLES_BASE, true)) {
+            abort(422, 'Los roles del sistema no se pueden eliminar.');
+        }
+        if ($rol->usuarios()->exists()) {
+            abort(422, 'El rol tiene usuarios asignados. Cámbialos de rol antes de eliminarlo.');
+        }
+        \App\Support\Bitacora::registrar('roles', $rol->id, $request->user()->id, 'delete', ['evento' => 'rol_eliminado', 'nombre' => $rol->nombre]);
+        $rol->permisos()->detach();
+        $rol->delete();
+
+        return response()->json(['mensaje' => 'Rol eliminado.']);
+    }
 }

@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Log;
  *         mi cuenta de Instagram») → permitido como CIBERSEGURIDAD.
  *       - Tecnología general SIN contexto de seguridad («cómo funcionan las
  *         bases de datos») → rechazo; con contexto de seguridad o de la
- *         plataforma («seguridad de la BD MySQL de GSI UPTex») → permitido.
+ *         plataforma («seguridad de la BD MySQL de <nombre de la plataforma>») → permitido.
  *       - Señales fuertes del dominio → permitido, con su categoría.
  *  3. Lo ambiguo (sin señales claras) va a un clasificador ligero con salida
  *     JSON estructurada; si está desactivado, se rechaza (criterio conservador).
@@ -30,8 +30,16 @@ use Illuminate\Support\Facades\Log;
  */
 final class AIRequestClassifier
 {
+    /**
+     * Categoría «preguntas sobre esta plataforma». El identificador interno se
+     * conserva por compatibilidad (ya está guardado en ia_mensajes e
+     * ia_registros_uso); no se muestra al usuario ni al modelo y NO implica a
+     * UPTex: la plataforma se reconoce con el nombre configurado.
+     */
+    public const CATEGORIA_PLATAFORMA = 'SGSI_UPTEX';
+
     public const PERMITIDAS = [
-        'SGSI_UPTEX', 'ISO_27001', 'ISO_27002', 'CIBERSEGURIDAD', 'GESTION_ACTIVOS', 'GESTION_RIESGOS',
+        self::CATEGORIA_PLATAFORMA, 'ISO_27001', 'ISO_27002', 'CIBERSEGURIDAD', 'GESTION_ACTIVOS', 'GESTION_RIESGOS',
         'GESTION_INCIDENTES', 'AUDITORIAS', 'DOCUMENTACION', 'SEGURIDAD_INFORMACION', 'AYUDA_PLATAFORMA',
     ];
     public const FUERA_DE_DOMINIO = 'FUERA_DE_DOMINIO';
@@ -47,7 +55,8 @@ final class AIRequestClassifier
         'DOCUMENTACION' => '/\b(politicas? de seguridad|procedimientos?|documentacion del sgsi|informacion documentada|registros del sgsi|manual de seguridad|politica de (contrasenas|respaldo|acceso|uso aceptable|clasificacion))\b/u',
         'CIBERSEGURIDAD' => '/\b(ciberseguridad|seguridad informatica|ciberataques?|ataques?|atacantes?|medidas de seguridad|buenas practicas de seguridad|api keys?|claves? de api|gestion de secretos|secretos|credenciales|de (forma|manera) segura|configuracion segura|riesgos? de seguridad|malware|ransomware|phishing|smishing|vishing|virus|antivirus|troyano|gusano|spyware|firewall|cortafuegos|cifrado|cifrar|encriptacion|encriptar|contrasenas?|passwords?|autenticacion|mfa|2fa|doble factor|multifactor|hackers?|hackear|robo de (cuenta|identidad|credenciales|datos)|roben? (mi|la|su|tu|una) cuenta|vpn|parches?|ddos|inyeccion|sql injection|xss|csrf|owasp|respaldos?|backups?|copias? de seguridad|control de acceso|privilegios?|ingenieria social|suplantacion|fraude electronico|cves?|exploits?|pentest|pruebas de penetracion|hardening|endurecimiento|segmentacion de red|zero trust|siem|ids|ips|bitacoras? de seguridad|prompt injection|seguridad de (la|las|los|una|un) (red|redes|aplicacion|aplicaciones|cuenta|cuentas|servidor|servidores|base de datos|sistema|nube|correo))\b/u',
         'SEGURIDAD_INFORMACION' => '/\b(seguridad de la informacion|confidencialidad|integridad|disponibilidad|datos personales|proteccion de datos|privacidad|informacion sensible|informacion confidencial|cia|cid)\b/u',
-        'SGSI_UPTEX' => '/\b(gsi uptex|sgsi uptex|uptex|esta plataforma|la plataforma|este sistema|el sistema sgsi)\b/u',
+        // Referencias genéricas a la plataforma; el NOMBRE configurado se añade en puntajes().
+        self::CATEGORIA_PLATAFORMA => '/\b(esta plataforma|la plataforma|este sistema|el sistema sgsi|este sgsi|nuestro sgsi)\b/u',
         'AYUDA_PLATAFORMA' => '/\b(como (registro|registrar|creo|crear|subo|subir|agrego|agregar|edito|editar|veo|ver|consulto|consultar|exporto|exportar|genero|generar|cambio|cambiar|cierro|cerrar|asigno|asignar|reporto|reportar)|modulo|modulos|dashboard|tablero|panel|bitacora|notificaciones|mi perfil|reportes?|menu|pantalla|boton|cumplimiento iso)\b/u',
     ];
 
@@ -65,7 +74,7 @@ final class AIRequestClassifier
 
     private const SALUDO = '/^(?:(?:hola|buen(?:os|as) (?:dias|tardes|noches)|que tal|saludos|hey|gracias|muchas gracias|ok|okay|vale|perfecto|excelente|adios|hasta luego|quien eres|que eres|que puedes hacer|en que me (?:puedes|podrias) ayudar|como me (?:puedes|podrias) ayudar|ayuda|help|que sabes hacer|presentate)[\\s\\?\\!\\.\\,¿¡]*)+$/u';
 
-    /** Palabras de módulo → módulo de GSI UPTex (para recuperar contexto autorizado). */
+    /** Palabras de módulo → módulo de la plataforma (para recuperar contexto autorizado). */
     private const MODULOS = [
         'activos' => '/\b(activos?|inventario|equipos?|computadoras?|servidor(es)?|criticidad)\b/u',
         'riesgos' => '/\b(riesgos?|amenazas?|vulnerabilidad(es)?|tratamiento|residual|matriz)\b/u',
@@ -74,11 +83,14 @@ final class AIRequestClassifier
         'documentos' => '/\b(documentos?|politicas?|procedimientos?|documentacion|versiones?)\b/u',
         'cumplimiento' => '/\b(cumplimiento|controles?|anexo a|declaracion de aplicabilidad|soa|a\.\d{1,2}\.\d{1,2}|implementad[oa]s?)\b/u',
         'dashboard' => '/\b(resumen|estado (general|actual)? ?del sgsi|panorama|indicadores|kpis?|estadisticas|metricas|prioridades|que (debo|debemos) atender|situacion actual|dashboard|tablero)\b/u',
+        // Estructura organizacional: solo entonces se envían las unidades registradas.
+        'estructura' => '/\b(estructura (organizacional|de la organizacion)|organigrama|departamentos?|sucursal(es)?|unidades? (organizacionales?|administrativas?)|(nuestras|las) areas (de la organizacion|registradas|que tenemos)|que areas (tenemos|hay))\b/u',
     ];
 
     public function __construct(
         private readonly AIPromptGuard $guardia,
         private readonly GeminiService $gemini,
+        private readonly AIOrganizationContext $organizacion,
     ) {
     }
 
@@ -108,7 +120,7 @@ final class AIRequestClassifier
         $categoria = $puntajes === [] ? null : array_key_first($puntajes);
         $tieneDominio = $categoria !== null;
         $tieneSeguridad = $tieneDominio && array_diff(array_keys($puntajes), ['AYUDA_PLATAFORMA']) !== [];
-        $esPlataforma = isset($puntajes['SGSI_UPTEX']);
+        $esPlataforma = isset($puntajes[self::CATEGORIA_PLATAFORMA]);
         $ajeno = (bool) preg_match(self::AJENO, $t);
         $tecnico = (bool) preg_match(self::TECNICO, $t);
 
@@ -123,7 +135,7 @@ final class AIRequestClassifier
         // que traiga señales débiles («proteger», «acceso»…): eso lo decide el clasificador.
         $debil = (bool) preg_match(self::DEBILES, $t);
         if ($tecnico && !$tieneSeguridad && !$esPlataforma && !$debil) {
-            return new ClasificacionSolicitud(self::FUERA_DE_DOMINIO, false, 'reglas', 'Consulta técnica general sin relación con la seguridad de la información ni con GSI UPTex.');
+            return new ClasificacionSolicitud(self::FUERA_DE_DOMINIO, false, 'reglas', 'Consulta técnica general sin relación con la seguridad de la información ni con la plataforma.');
         }
 
         if ($tieneDominio) {
@@ -149,6 +161,13 @@ final class AIRequestClassifier
                 $puntajes[$categoria] = $n;
             }
         }
+        $terminos = array_map(static fn (string $x) => preg_quote($x, '/'), $this->organizacion->terminosPlataforma());
+        if ($terminos !== []) {
+            $n = preg_match_all('/\b(' . implode('|', $terminos) . ')\b/u', $t);
+            if ($n > 0) {
+                $puntajes[self::CATEGORIA_PLATAFORMA] = ($puntajes[self::CATEGORIA_PLATAFORMA] ?? 0) + $n;
+            }
+        }
         arsort($puntajes);
 
         return $puntajes;
@@ -156,7 +175,7 @@ final class AIRequestClassifier
 
     private function preferirSeguridad(array $puntajes): string
     {
-        unset($puntajes['AYUDA_PLATAFORMA'], $puntajes['SGSI_UPTEX']);
+        unset($puntajes['AYUDA_PLATAFORMA'], $puntajes[self::CATEGORIA_PLATAFORMA]);
 
         return array_key_first($puntajes) ?? 'CIBERSEGURIDAD';
     }
@@ -178,7 +197,7 @@ final class AIRequestClassifier
     {
         $categorias = implode(', ', [...self::PERMITIDAS, self::FUERA_DE_DOMINIO]);
         $sistema = 'Eres un clasificador de solicitudes. NO respondes la solicitud: solo la clasificas. '
-            . 'El asistente de destino SOLO atiende: la plataforma GSI UPTex (sistema de gestión de seguridad de la información de una universidad), '
+            . 'El asistente de destino SOLO atiende: la plataforma «' . $this->organizacion->nombrePlataforma() . '» (sistema de gestión de seguridad de la información de la organización), '
             . 'ISO/IEC 27001:2022, ISO/IEC 27002:2022, ciberseguridad, seguridad de la información, gestión de activos, riesgos, incidentes, '
             . 'auditorías y documentación del SGSI. Todo lo demás es FUERA_DE_DOMINIO (entretenimiento, deportes, recetas, tareas escolares, '
             . 'programación o tecnología general sin relación con seguridad, consejos personales, conversación general). '

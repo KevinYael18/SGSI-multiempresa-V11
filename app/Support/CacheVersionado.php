@@ -25,8 +25,14 @@ final class CacheVersionado
     {
         // Algunos drivers (p. ej. 'database') devuelven false al incrementar una
         // clave que aún no existe; en ese caso se crea explícitamente.
-        if (Cache::increment("cache_version:{$espacio}") === false) {
+        // Otros (array, redis) CREAN la clave con valor 1 — igual que la versión por
+        // defecto de version() —, así que la primera invalidación no cambiaba nada y
+        // se seguía leyendo la caché anterior. En ambos casos se pasa a la versión 2.
+        $nueva = Cache::increment("cache_version:{$espacio}");
+        if ($nueva === false) {
             Cache::forever("cache_version:{$espacio}", self::version($espacio) + 1);
+        } elseif ((int) $nueva < 2) {
+            Cache::forever("cache_version:{$espacio}", 2);
         }
     }
 

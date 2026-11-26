@@ -1,0 +1,90 @@
+import { defineStore } from 'pinia';
+import organizacionApi from '../api/organizacion';
+
+/**
+ * Identidad y configuración de la organización en la SPA.
+ *
+ * Fuente única: el backend (MarcaService). Aquí solo se aplica:
+ *  - tema: <link id="sgsi-tema"> a /api/v1/organizacion/tema.css?v=<versión>.
+ *    Cambiar la versión hace que el navegador descargue los tokens nuevos y la
+ *    interfaz cambia SIN recargar ni recompilar (la CSP solo admite estilos
+ *    del mismo origen, por eso no se inyectan <style> en línea);
+ *  - título del documento y favicon;
+ *  - módulos activos (menú, rutas y widgets; el backend también los bloquea).
+ * Nada se guarda en localStorage: la configuración es persistente en el servidor.
+ */
+const NOMBRE_INICIAL = 'SGSI UPTex';
+
+export const useOrganizacionStore = defineStore('organizacion', {
+    state: () => ({
+        publica: null,          // nombre, logos, versión del tema (sin sesión)
+        modulosActivos: null,   // null = aún no se sabe (no se oculta nada)
+        asistente: { pendiente: false, paso: 1, puede_configurar: false },
+        contextoCargado: false,
+    }),
+    getters: {
+        nombreCorto: (s) => s.publica?.nombre_corto || NOMBRE_INICIAL,
+        nombre: (s) => s.publica?.nombre || 'Universidad Politécnica de Texcoco',
+        nombreSistema: (s) => s.publica?.nombre_sistema || 'Sistema de Gestión de Seguridad de la Información',
+        /** URL de una variante del logo propio, o null para usar el logotipo inicial empaquetado. */
+        logo: (s) => (variante) => s.publica?.logos?.[variante] ?? null,
+        logoOscuro: (s) => Boolean(s.publica?.logo_oscuro),
+        moduloActivo: (s) => (clave) => !clave || s.modulosActivos === null || s.modulosActivos.includes(clave),
+    },
+    actions: {
+        async cargarPublica() {
+            try {
+                const { data } = await organizacionApi.publica();
+                this.aplicarPublica(data.data);
+            } catch {
+                // Sin conexión o servidor caído: se queda la identidad inicial de tokens.css.
+            }
+        },
+        async cargarContexto() {
+            try {
+                const { data } = await organizacionApi.contexto();
+                this.modulosActivos = data.data.modulos_activos;
+                this.asistente = data.data.asistente;
+                this.aplicarPublica(data.data.marca);
+            } finally {
+                this.contextoCargado = true;
+            }
+        },
+        olvidarContexto() {
+            this.modulosActivos = null;
+            this.contextoCargado = false;
+            this.asistente = { pendiente: false, paso: 1, puede_configurar: false };
+        },
+        aplicarPublica(publica) {
+            if (!publica) return;
+            this.publica = publica;
+            if (typeof document === 'undefined') return;
+            aplicarHojaDeTema(publica.tema_url);
+            document.title = publica.nombre_corto || NOMBRE_INICIAL;
+            const favicon = publica.logos?.favicon;
+            document.querySelectorAll('link[rel="icon"]').forEach((enlace) => {
+                if (!enlace.dataset.original) enlace.dataset.original = enlace.getAttribute('href') || '';
+                enlace.setAttribute('href', favicon || enlace.dataset.original);
+            });
+        },
+    },
+});
+
+/** Reemplaza la hoja del tema sin parpadeo: la nueva se carga y luego se retira la anterior. */
+export function aplicarHojaDeTema(url) {
+    if (!url || typeof document === 'undefined') return;
+    const actual = document.getElementById('sgsi-tema');
+    if (actual && actual.getAttribute('href') === url) return;
+    const nueva = document.createElement('link');
+    nueva.rel = 'stylesheet';
+    nueva.href = url;
+    nueva.id = 'sgsi-tema';
+    nueva.addEventListener('load', () => { if (actual && actual !== nueva) actual.remove(); });
+    nueva.addEventListener('error', () => { nueva.remove(); if (actual) actual.id = 'sgsi-tema'; });
+    if (actual) {
+        actual.id = 'sgsi-tema-anterior';
+        actual.after(nueva);
+    } else {
+        document.head.appendChild(nueva);
+    }
+}

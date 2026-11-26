@@ -95,7 +95,9 @@ describe('RestablecerPasswordView', () => {
             RouterLink: { template: '<a><slot /></a>' },
         }));
         const { default: Vista } = await import('../views/auth/RestablecerPasswordView.vue');
-        const wrapper = mount(Vista, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } });
+        // AuthMarco muestra el nombre y logo de la organización (store de Pinia).
+        const { createPinia } = await import('pinia');
+        const wrapper = mount(Vista, { global: { plugins: [createPinia()], stubs: { RouterLink: { template: '<a><slot /></a>' } } } });
         await flushPromises();
         expect(wrapper.text()).toContain('Enlace no válido');
         expect(wrapper.text()).toContain('Solicitar un enlace nuevo');

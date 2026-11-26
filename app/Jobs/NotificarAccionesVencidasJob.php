@@ -23,8 +23,13 @@ class NotificarAccionesVencidasJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public function handle(AccionCorrectivaRepositoryInterface $acciones): void
+    public function handle(AccionCorrectivaRepositoryInterface $acciones, \App\Services\Organizacion\ModuloService $modulos): void
     {
+        // Con el módulo de auditorías desactivado no se marcan ni se notifican vencimientos
+        // (los datos se conservan y se procesarán al reactivarlo).
+        if (! $modulos->estaActivo('auditorias')) {
+            return;
+        }
         foreach ($acciones->vencidasNoMarcadas() as $accion) {
             $accion->update(['estado' => 'vencida']);
             event(new AccionCorrectivaVencida($accion));

@@ -24,6 +24,11 @@ use App\Http\Controllers\Api\V1\ReporteController;
 use App\Http\Controllers\Api\V1\RiesgoController;
 use App\Http\Controllers\Api\V1\TimelineController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\AsegurarModuloActivo;
+use App\Http\Controllers\Api\V1\OrganizacionController;
+use App\Http\Controllers\Api\V1\MarcaController;
+use App\Http\Controllers\Api\V1\ModuloController;
+use App\Http\Controllers\Api\V1\UnidadOrganizacionalController;
 use App\Http\Controllers\Api\V1\RolController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Http\Controllers\Api\V1\BitacoraController;
@@ -37,6 +42,14 @@ use App\Http\Controllers\Api\V1\IaConocimientoController;
 use App\Http\Controllers\Api\V1\IaConversacionController;
 
 Route::prefix('v1')->group(function () {
+        // Plataforma configurable — datos PÚBLICOS de la marca (login, título, favicon,
+        // correos). Solo nombre, logos y tema: nada sensible. Ver docs/plataforma.
+        Route::middleware('throttle:120,1')->group(function () {
+            Route::get('/organizacion/publica', [OrganizacionController::class, 'publica']);
+            Route::get('/organizacion/tema.css', [OrganizacionController::class, 'tema']);
+            Route::get('/organizacion/marca/logo/{variante}', [OrganizacionController::class, 'logo'])
+                ->whereIn('variante', \App\Support\Marca\ProcesadorLogo::VARIANTES);
+        });
         // Recuperación de contraseña (limitadores con nombre propio, ver AuthServiceProvider).
         Route::post('/olvide-password', [AuthController::class, 'solicitarRecuperacion'])
            ->middleware('throttle:recuperacion-solicitar');
@@ -54,6 +67,33 @@ Route::prefix('v1')->group(function () {
         // AsegurarCuentaActiva: una cuenta suspendida pierde el acceso en su
         // siguiente petición, aunque tenga una sesión o token emitidos antes.
         Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class])->group(function () {
+        // ---- Configuración de la organización (lectura de contexto: cualquier usuario;
+        //      todo lo demás: Gate 'gestionar-configuracion' = Administrador) ----
+        Route::get('/organizacion/contexto', [OrganizacionController::class, 'contexto']);
+        Route::get('/organizacion', [OrganizacionController::class, 'show']);
+        Route::put('/organizacion', [OrganizacionController::class, 'update'])->middleware('throttle:30,1');
+        Route::patch('/organizacion/asistente', [OrganizacionController::class, 'avanzarAsistente']);
+        Route::post('/organizacion/asistente/finalizar', [OrganizacionController::class, 'finalizarAsistente']);
+        Route::get('/organizacion/marca', [MarcaController::class, 'show']);
+        Route::post('/organizacion/marca/logo', [MarcaController::class, 'analizarLogo'])->middleware('throttle:10,1');
+        Route::post('/organizacion/marca/previsualizar', [MarcaController::class, 'previsualizar'])->middleware('throttle:120,1');
+        Route::patch('/organizacion/marca/borrador', [MarcaController::class, 'editarBorrador'])->middleware('throttle:60,1');
+        Route::delete('/organizacion/marca/borrador', [MarcaController::class, 'descartarBorrador']);
+        Route::get('/organizacion/marca/borrador/logo/{variante}', [OrganizacionController::class, 'logoBorrador'])
+            ->whereIn('variante', \App\Support\Marca\ProcesadorLogo::VARIANTES);
+        Route::post('/organizacion/marca/aplicar', [MarcaController::class, 'aplicar'])->middleware('throttle:10,1');
+        Route::get('/organizacion/marca/historial', [MarcaController::class, 'historial']);
+        Route::post('/organizacion/marca/revertir/{marca}', [MarcaController::class, 'revertir'])->whereNumber('marca')->middleware('throttle:10,1');
+        Route::post('/organizacion/marca/restablecer', [MarcaController::class, 'restablecer'])->middleware('throttle:10,1');
+        Route::get('/organizacion/modulos', [ModuloController::class, 'index']);
+        Route::get('/organizacion/modulos/{clave}/impacto', [ModuloController::class, 'impacto']);
+        Route::patch('/organizacion/modulos/{clave}', [ModuloController::class, 'update'])->middleware('throttle:30,1');
+        Route::get('/organizacion/unidades', [UnidadOrganizacionalController::class, 'index']);
+        Route::post('/organizacion/unidades', [UnidadOrganizacionalController::class, 'store']);
+        Route::put('/organizacion/unidades/{departamento}', [UnidadOrganizacionalController::class, 'update']);
+        Route::delete('/organizacion/unidades/{departamento}', [UnidadOrganizacionalController::class, 'destroy']);
+        Route::post('/roles', [RolController::class, 'store']);
+        Route::delete('/roles/{rol}', [RolController::class, 'destroy']);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
 
@@ -72,67 +112,67 @@ Route::prefix('v1')->group(function () {
         });
 
         // Rutas fijas de activos ANTES de apiResource (si no, /activos/{activo} las capturaría).
-        Route::get('/activos/tipos-tecnicos', [\App\Http\Controllers\Api\V1\TiposActivoController::class, 'index']);
-        Route::get('/activos/reconocer', [\App\Http\Controllers\Api\V1\TiposActivoController::class, 'reconocer'])->middleware('throttle:120,1');
-                Route::apiResource('activos', ActivoController::class);
-        Route::get('/activos/{activo}/qr', ActivoQrController::class);
-        Route::get('/riesgos/impacto-sugerido', [RiesgoController::class, 'impactoSugerido']);
-        Route::get('/riesgos/sugerencia', [RiesgoController::class, 'sugerencia']);
-        Route::apiResource('riesgos', RiesgoController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('/activos/tipos-tecnicos', [\App\Http\Controllers\Api\V1\TiposActivoController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':activos');
+        Route::get('/activos/reconocer', [\App\Http\Controllers\Api\V1\TiposActivoController::class, 'reconocer'])->middleware('throttle:120,1')->middleware(AsegurarModuloActivo::class . ':activos');
+                Route::apiResource('activos', ActivoController::class)->middleware(AsegurarModuloActivo::class . ':activos');
+        Route::get('/activos/{activo}/qr', ActivoQrController::class)->middleware(AsegurarModuloActivo::class . ':activos');
+        Route::get('/riesgos/impacto-sugerido', [RiesgoController::class, 'impactoSugerido'])->middleware(AsegurarModuloActivo::class . ':riesgos');
+        Route::get('/riesgos/sugerencia', [RiesgoController::class, 'sugerencia'])->middleware(AsegurarModuloActivo::class . ':riesgos');
+        Route::apiResource('riesgos', RiesgoController::class)->only(['index', 'store', 'update', 'destroy'])->middleware(AsegurarModuloActivo::class . ':riesgos');
         // SGSI Intelligence Assistant — análisis de riesgos (evolución del «Asistente de IA» original).
         // Limitador propio (ver AuthServiceProvider): cada llamada consume cuota externa.
-        Route::post('/ia/sugerir-riesgo', [IaController::class, 'sugerirRiesgo'])->middleware('throttle:ia-sugerencias');
+        Route::post('/ia/sugerir-riesgo', [IaController::class, 'sugerirRiesgo'])->middleware('throttle:ia-sugerencias')->middleware(AsegurarModuloActivo::class . ':asistente_ia,riesgos');
 
         // SGSI Intelligence Assistant (proveedor interno: Gemini, vía App\Services\AI\GeminiService).
         // Rutas fijas antes que las parametrizadas.
-        Route::get('/ia/estado', [IaController::class, 'estado']);
-        Route::get('/ia/consumo', [IaController::class, 'consumo']);
-        Route::post('/ia/chat', [IaConversacionController::class, 'chat'])->middleware('throttle:ia-chat');
-        Route::get('/ia/conversaciones', [IaConversacionController::class, 'index']);
-        Route::get('/ia/conversaciones/{uuid}', [IaConversacionController::class, 'show'])->whereUuid('uuid');
-        Route::delete('/ia/conversaciones/{uuid}', [IaConversacionController::class, 'destroy'])->whereUuid('uuid');
-        Route::post('/ia/analizar/activo', [IaController::class, 'analizarActivo'])->middleware('throttle:ia-sugerencias');
-        Route::post('/ia/analizar/incidentes/{incidente}', [IaController::class, 'analizarIncidente'])->middleware('throttle:ia-sugerencias');
-        Route::post('/ia/analizar/auditorias/{auditoria}', [IaController::class, 'analizarAuditoria'])->middleware('throttle:ia-sugerencias');
-        Route::post('/ia/analizar/documentos/{documento}', [IaController::class, 'analizarDocumento'])->middleware('throttle:ia-sugerencias');
-        Route::post('/ia/analizar/dashboard', [IaController::class, 'analizarDashboard'])->middleware('throttle:ia-sugerencias');
-        Route::patch('/ia/analisis/{uuid}/decision', [IaController::class, 'decidir'])->whereUuid('uuid');
-        Route::get('/ia/conocimiento', [IaConocimientoController::class, 'index']);
-        Route::post('/ia/conocimiento', [IaConocimientoController::class, 'store'])->middleware('throttle:ia-conocimiento');
-        Route::patch('/ia/conocimiento/{uuid}', [IaConocimientoController::class, 'update'])->whereUuid('uuid');
-        Route::delete('/ia/conocimiento/{uuid}', [IaConocimientoController::class, 'destroy'])->whereUuid('uuid');
+        Route::get('/ia/estado', [IaController::class, 'estado'])->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::get('/ia/consumo', [IaController::class, 'consumo'])->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::post('/ia/chat', [IaConversacionController::class, 'chat'])->middleware('throttle:ia-chat')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::get('/ia/conversaciones', [IaConversacionController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::get('/ia/conversaciones/{uuid}', [IaConversacionController::class, 'show'])->whereUuid('uuid')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::delete('/ia/conversaciones/{uuid}', [IaConversacionController::class, 'destroy'])->whereUuid('uuid')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::post('/ia/analizar/activo', [IaController::class, 'analizarActivo'])->middleware('throttle:ia-sugerencias')->middleware(AsegurarModuloActivo::class . ':asistente_ia,activos');
+        Route::post('/ia/analizar/incidentes/{incidente}', [IaController::class, 'analizarIncidente'])->middleware('throttle:ia-sugerencias')->middleware(AsegurarModuloActivo::class . ':asistente_ia,incidentes');
+        Route::post('/ia/analizar/auditorias/{auditoria}', [IaController::class, 'analizarAuditoria'])->middleware('throttle:ia-sugerencias')->middleware(AsegurarModuloActivo::class . ':asistente_ia,auditorias');
+        Route::post('/ia/analizar/documentos/{documento}', [IaController::class, 'analizarDocumento'])->middleware('throttle:ia-sugerencias')->middleware(AsegurarModuloActivo::class . ':asistente_ia,documentos');
+        Route::post('/ia/analizar/dashboard', [IaController::class, 'analizarDashboard'])->middleware('throttle:ia-sugerencias')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::patch('/ia/analisis/{uuid}/decision', [IaController::class, 'decidir'])->whereUuid('uuid')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::get('/ia/conocimiento', [IaConocimientoController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::post('/ia/conocimiento', [IaConocimientoController::class, 'store'])->middleware('throttle:ia-conocimiento')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::patch('/ia/conocimiento/{uuid}', [IaConocimientoController::class, 'update'])->whereUuid('uuid')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
+        Route::delete('/ia/conocimiento/{uuid}', [IaConocimientoController::class, 'destroy'])->whereUuid('uuid')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
 
-        Route::get('/incidentes', [IncidenteController::class, 'index']);
-        Route::post('/incidentes', [IncidenteController::class, 'store'])->middleware('throttle:20,1');
-        Route::get('/incidentes/{incidente}', [IncidenteController::class, 'show']);
-        Route::put('/incidentes/{incidente}', [IncidenteController::class, 'update']);
-        Route::delete('/incidentes/{incidente}', [IncidenteController::class, 'destroy']);
-        Route::patch('/incidentes/{incidente}/estado', [IncidenteController::class, 'cambiarEstado']);
+        Route::get('/incidentes', [IncidenteController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':incidentes');
+        Route::post('/incidentes', [IncidenteController::class, 'store'])->middleware('throttle:20,1')->middleware(AsegurarModuloActivo::class . ':incidentes');
+        Route::get('/incidentes/{incidente}', [IncidenteController::class, 'show'])->middleware(AsegurarModuloActivo::class . ':incidentes');
+        Route::put('/incidentes/{incidente}', [IncidenteController::class, 'update'])->middleware(AsegurarModuloActivo::class . ':incidentes');
+        Route::delete('/incidentes/{incidente}', [IncidenteController::class, 'destroy'])->middleware(AsegurarModuloActivo::class . ':incidentes');
+        Route::patch('/incidentes/{incidente}/estado', [IncidenteController::class, 'cambiarEstado'])->middleware(AsegurarModuloActivo::class . ':incidentes');
 
-        Route::get('/evidencias/{evidencia}/descargar', [EvidenciaController::class, 'descargar']);
-        Route::get('/evidencias/{evidencia}/verificar', [EvidenciaController::class, 'verificar'])->middleware('throttle:30,1');
+        Route::get('/evidencias/{evidencia}/descargar', [EvidenciaController::class, 'descargar'])->middleware(AsegurarModuloActivo::class);
+        Route::get('/evidencias/{evidencia}/verificar', [EvidenciaController::class, 'verificar'])->middleware('throttle:30,1')->middleware(AsegurarModuloActivo::class);
 
-        Route::get('/auditorias', [AuditoriaController::class, 'index']);
-        Route::post('/auditorias', [AuditoriaController::class, 'store']);
-        Route::get('/auditorias/{auditoria}', [AuditoriaController::class, 'show']);
-        Route::put('/auditorias/{auditoria}', [AuditoriaController::class, 'update']);
-        Route::delete('/auditorias/{auditoria}', [AuditoriaController::class, 'destroy']);
-        Route::post('/auditorias/{auditoria}/hallazgos', [AuditoriaController::class, 'registrarHallazgo']);
-        Route::patch('/no-conformidades/{no_conformidad}/cerrar', [AuditoriaController::class, 'cerrarNoConformidad']);
-        Route::get('/acciones-correctivas', [AccionCorrectivaController::class, 'index']);
-        Route::patch('/acciones-correctivas/{accion_correctiva}/cerrar', [AccionCorrectivaController::class, 'cerrar']);
+        Route::get('/auditorias', [AuditoriaController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':auditorias');
+        Route::post('/auditorias', [AuditoriaController::class, 'store'])->middleware(AsegurarModuloActivo::class . ':auditorias');
+        Route::get('/auditorias/{auditoria}', [AuditoriaController::class, 'show'])->middleware(AsegurarModuloActivo::class . ':auditorias');
+        Route::put('/auditorias/{auditoria}', [AuditoriaController::class, 'update'])->middleware(AsegurarModuloActivo::class . ':auditorias');
+        Route::delete('/auditorias/{auditoria}', [AuditoriaController::class, 'destroy'])->middleware(AsegurarModuloActivo::class . ':auditorias');
+        Route::post('/auditorias/{auditoria}/hallazgos', [AuditoriaController::class, 'registrarHallazgo'])->middleware(AsegurarModuloActivo::class . ':auditorias');
+        Route::patch('/no-conformidades/{no_conformidad}/cerrar', [AuditoriaController::class, 'cerrarNoConformidad'])->middleware(AsegurarModuloActivo::class . ':auditorias');
+        Route::get('/acciones-correctivas', [AccionCorrectivaController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':auditorias');
+        Route::patch('/acciones-correctivas/{accion_correctiva}/cerrar', [AccionCorrectivaController::class, 'cerrar'])->middleware(AsegurarModuloActivo::class . ':auditorias');
 
-        Route::get('/documentos', [DocumentoController::class, 'index']);
-        Route::post('/documentos', [DocumentoController::class, 'store'])->middleware('throttle:20,1');
-        Route::get('/documentos/{documento}', [DocumentoController::class, 'show']);
-        Route::post('/documentos/{documento}/versiones', [DocumentoController::class, 'nuevaVersion'])->middleware('throttle:20,1');
-        Route::patch('/documentos/{documento}/estado', [DocumentoController::class, 'cambiarEstado']);
-        Route::put('/documentos/{documento}', [DocumentoController::class, 'update']);
-        Route::delete('/documentos/{documento}', [DocumentoController::class, 'destroy']);
+        Route::get('/documentos', [DocumentoController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':documentos');
+        Route::post('/documentos', [DocumentoController::class, 'store'])->middleware('throttle:20,1')->middleware(AsegurarModuloActivo::class . ':documentos');
+        Route::get('/documentos/{documento}', [DocumentoController::class, 'show'])->middleware(AsegurarModuloActivo::class . ':documentos');
+        Route::post('/documentos/{documento}/versiones', [DocumentoController::class, 'nuevaVersion'])->middleware('throttle:20,1')->middleware(AsegurarModuloActivo::class . ':documentos');
+        Route::patch('/documentos/{documento}/estado', [DocumentoController::class, 'cambiarEstado'])->middleware(AsegurarModuloActivo::class . ':documentos');
+        Route::put('/documentos/{documento}', [DocumentoController::class, 'update'])->middleware(AsegurarModuloActivo::class . ':documentos');
+        Route::delete('/documentos/{documento}', [DocumentoController::class, 'destroy'])->middleware(AsegurarModuloActivo::class . ':documentos');
 
-        Route::get('/controles-iso', [ControlIsoController::class, 'index']);
-        Route::patch('/controles-iso/{control_iso}/estado', [ControlIsoController::class, 'actualizarEstado']);
-        Route::get('/cumplimiento/resumen', [ControlIsoController::class, 'resumen']);
+        Route::get('/controles-iso', [ControlIsoController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':cumplimiento');
+        Route::patch('/controles-iso/{control_iso}/estado', [ControlIsoController::class, 'actualizarEstado'])->middleware(AsegurarModuloActivo::class . ':cumplimiento');
+        Route::get('/cumplimiento/resumen', [ControlIsoController::class, 'resumen'])->middleware(AsegurarModuloActivo::class . ':cumplimiento');
 
         Route::get('/notificaciones', [NotificacionController::class, 'index']);
         Route::get('/notificaciones/no-leidas/conteo', [NotificacionController::class, 'contarNoLeidas']);
@@ -148,11 +188,11 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::get('/dashboard', [DashboardController::class, 'index']);
-        Route::get('/dashboard/matriz-riesgo', [DashboardController::class, 'matrizRiesgo']);
+        Route::get('/dashboard/matriz-riesgo', [DashboardController::class, 'matrizRiesgo'])->middleware(AsegurarModuloActivo::class . ':riesgos');
         Route::get('/dashboard/graficas', [DashboardController::class, 'graficas']);
 
         Route::get('/{tipo}/{identificador}/timeline', [TimelineController::class, 'index'])
-            ->whereIn('tipo', \App\Support\RegistroTimeline::tiposValidos());
+            ->whereIn('tipo', \App\Support\RegistroTimeline::tiposValidos())->middleware(AsegurarModuloActivo::class);
 
         Route::get('/busqueda', [BusquedaController::class, 'index']);
 
@@ -163,50 +203,50 @@ Route::prefix('v1')->group(function () {
         Route::get('/catalogos/amenazas', [CatalogoController::class, 'amenazas']);
         Route::get('/catalogos/vulnerabilidades', [CatalogoController::class, 'vulnerabilidades']);
 
-        Route::get('/reportes/activos.pdf', [ReporteController::class, 'activos']);
-        Route::get('/reportes/riesgos.pdf', [ReporteController::class, 'riesgos']);
-        Route::get('/reportes/activos.xlsx', [ReporteController::class, 'activosExcel']);
-        Route::get('/reportes/riesgos.xlsx', [ReporteController::class, 'riesgosExcel']);
-        Route::get('/reportes/indicadores.pdf', [ReporteController::class, 'indicadoresPdf']);
-        Route::get('/reportes/indicadores.xlsx', [ReporteController::class, 'indicadoresExcel']);
+        Route::get('/reportes/activos.pdf', [ReporteController::class, 'activos'])->middleware(AsegurarModuloActivo::class . ':reportes,activos');
+        Route::get('/reportes/riesgos.pdf', [ReporteController::class, 'riesgos'])->middleware(AsegurarModuloActivo::class . ':reportes,riesgos');
+        Route::get('/reportes/activos.xlsx', [ReporteController::class, 'activosExcel'])->middleware(AsegurarModuloActivo::class . ':reportes,activos');
+        Route::get('/reportes/riesgos.xlsx', [ReporteController::class, 'riesgosExcel'])->middleware(AsegurarModuloActivo::class . ':reportes,riesgos');
+        Route::get('/reportes/indicadores.pdf', [ReporteController::class, 'indicadoresPdf'])->middleware(AsegurarModuloActivo::class . ':reportes');
+        Route::get('/reportes/indicadores.xlsx', [ReporteController::class, 'indicadoresExcel'])->middleware(AsegurarModuloActivo::class . ':reportes');
 
-        Route::get('/indicadores', [IndicadorController::class, 'index']);
+        Route::get('/indicadores', [IndicadorController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':reportes');
 
         // ---- Inventario tecnológico (edificios, laboratorios, computadoras, software) ----
-        Route::get('/inventario/catalogos', [InventarioController::class, 'catalogos']);
-        Route::get('/inventario/resumen', [InventarioController::class, 'resumen']);
-        Route::post('/inventario/edificios', [InventarioController::class, 'guardarEdificio']);
-        Route::put('/inventario/edificios/{edificio}', [InventarioController::class, 'actualizarEdificio']);
-        Route::delete('/inventario/edificios/{edificio}', [InventarioController::class, 'eliminarEdificio']);
-        Route::post('/inventario/laboratorios', [InventarioController::class, 'guardarLaboratorio']);
-        Route::get('/inventario/laboratorios/{laboratorio}', [InventarioController::class, 'laboratorio']);
-        Route::put('/inventario/laboratorios/{laboratorio}', [InventarioController::class, 'actualizarLaboratorio']);
-        Route::delete('/inventario/laboratorios/{laboratorio}', [InventarioController::class, 'eliminarLaboratorio']);
+        Route::get('/inventario/catalogos', [InventarioController::class, 'catalogos'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::get('/inventario/resumen', [InventarioController::class, 'resumen'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/inventario/edificios', [InventarioController::class, 'guardarEdificio'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::put('/inventario/edificios/{edificio}', [InventarioController::class, 'actualizarEdificio'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::delete('/inventario/edificios/{edificio}', [InventarioController::class, 'eliminarEdificio'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/inventario/laboratorios', [InventarioController::class, 'guardarLaboratorio'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::get('/inventario/laboratorios/{laboratorio}', [InventarioController::class, 'laboratorio'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::put('/inventario/laboratorios/{laboratorio}', [InventarioController::class, 'actualizarLaboratorio'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::delete('/inventario/laboratorios/{laboratorio}', [InventarioController::class, 'eliminarLaboratorio'])->middleware(AsegurarModuloActivo::class . ':inventario');
 
         // Rutas fijas ANTES de /computadoras/{computadora} para que no colisionen.
-        Route::get('/computadoras/exportar.xlsx', [ComputadoraController::class, 'exportar']);
-        Route::get('/computadoras/plantilla.xlsx', [ComputadoraController::class, 'plantilla']);
-        Route::post('/computadoras/importar/analizar', [ComputadoraController::class, 'analizarImportacion'])->middleware('throttle:20,1');
-        Route::post('/computadoras/importar', [ComputadoraController::class, 'importar'])->middleware('throttle:10,1');
-        Route::get('/computadoras', [ComputadoraController::class, 'index']);
-        Route::post('/computadoras', [ComputadoraController::class, 'store']);
-        Route::get('/computadoras/{computadora}', [ComputadoraController::class, 'show']);
-        Route::put('/computadoras/{computadora}', [ComputadoraController::class, 'update']);
-        Route::delete('/computadoras/{computadora}', [ComputadoraController::class, 'destroy']);
-        Route::post('/computadoras/{computadora}/software', [ComputadoraController::class, 'instalarSoftware']);
-        Route::put('/computadoras/{computadora}/software/{software}', [ComputadoraController::class, 'actualizarSoftware']);
-        Route::delete('/computadoras/{computadora}/software/{software}', [ComputadoraController::class, 'quitarSoftware']);
-        Route::post('/computadoras/{computadora}/mantenimientos', [ComputadoraController::class, 'registrarMantenimiento']);
+        Route::get('/computadoras/exportar.xlsx', [ComputadoraController::class, 'exportar'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::get('/computadoras/plantilla.xlsx', [ComputadoraController::class, 'plantilla'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/computadoras/importar/analizar', [ComputadoraController::class, 'analizarImportacion'])->middleware('throttle:20,1')->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/computadoras/importar', [ComputadoraController::class, 'importar'])->middleware('throttle:10,1')->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::get('/computadoras', [ComputadoraController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/computadoras', [ComputadoraController::class, 'store'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::get('/computadoras/{computadora}', [ComputadoraController::class, 'show'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::put('/computadoras/{computadora}', [ComputadoraController::class, 'update'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::delete('/computadoras/{computadora}', [ComputadoraController::class, 'destroy'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/computadoras/{computadora}/software', [ComputadoraController::class, 'instalarSoftware'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::put('/computadoras/{computadora}/software/{software}', [ComputadoraController::class, 'actualizarSoftware'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::delete('/computadoras/{computadora}/software/{software}', [ComputadoraController::class, 'quitarSoftware'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/computadoras/{computadora}/mantenimientos', [ComputadoraController::class, 'registrarMantenimiento'])->middleware(AsegurarModuloActivo::class . ':inventario');
 
-        Route::get('/inventario/ubicaciones', [\App\Http\Controllers\Api\V1\UbicacionController::class, 'index']);
-        Route::post('/inventario/ubicaciones', [\App\Http\Controllers\Api\V1\UbicacionController::class, 'store']);
-        Route::put('/inventario/ubicaciones/{ubicacion}', [\App\Http\Controllers\Api\V1\UbicacionController::class, 'update']);
-        Route::delete('/inventario/ubicaciones/{ubicacion}', [\App\Http\Controllers\Api\V1\UbicacionController::class, 'destroy']);
-        Route::get('/software/{software}/equipos', [SoftwareController::class, 'equipos']);
-        Route::get('/software', [SoftwareController::class, 'index']);
-        Route::post('/software', [SoftwareController::class, 'store']);
-        Route::put('/software/{software}', [SoftwareController::class, 'update']);
-        Route::delete('/software/{software}', [SoftwareController::class, 'destroy']);
+        Route::get('/inventario/ubicaciones', [\App\Http\Controllers\Api\V1\UbicacionController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/inventario/ubicaciones', [\App\Http\Controllers\Api\V1\UbicacionController::class, 'store'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::put('/inventario/ubicaciones/{ubicacion}', [\App\Http\Controllers\Api\V1\UbicacionController::class, 'update'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::delete('/inventario/ubicaciones/{ubicacion}', [\App\Http\Controllers\Api\V1\UbicacionController::class, 'destroy'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::get('/software/{software}/equipos', [SoftwareController::class, 'equipos'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::get('/software', [SoftwareController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/software', [SoftwareController::class, 'store'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::put('/software/{software}', [SoftwareController::class, 'update'])->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::delete('/software/{software}', [SoftwareController::class, 'destroy'])->middleware(AsegurarModuloActivo::class . ':inventario');
 
         Route::get('/configuracion', [ConfiguracionController::class, 'index']);
         Route::put('/configuracion', [ConfiguracionController::class, 'update']);
@@ -226,9 +266,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/bitacora.xlsx', [BitacoraController::class, 'exportarExcel']);
 
         Route::get('/{tipo}/{identificador}/comentarios', [ComentarioController::class, 'index'])
-            ->whereIn('tipo', \App\Support\RegistroComentables::tiposValidos());
+            ->whereIn('tipo', \App\Support\RegistroComentables::tiposValidos())->middleware(AsegurarModuloActivo::class);
         Route::post('/{tipo}/{identificador}/comentarios', [ComentarioController::class, 'store'])
-            ->whereIn('tipo', \App\Support\RegistroComentables::tiposValidos());
+            ->whereIn('tipo', \App\Support\RegistroComentables::tiposValidos())->middleware(AsegurarModuloActivo::class);
         Route::delete('/comentarios/{comentario}', [ComentarioController::class, 'destroy']);
     });
 });

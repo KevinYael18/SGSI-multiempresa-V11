@@ -1,0 +1,61 @@
+# SGSI — Integración continua: mismas pruebas que se ejecutan localmente.
+#  - backend: construye la imagen de producción (PHP 8.5; el build falla si
+#    composer.lock no es compatible con su PHP/extensiones) y corre Pest con
+#    MySQL desechable (scripts/pruebas/backend-aislado.sh).
+#  - frontend: Vitest y build de producción con Node 20 (el mismo del Dockerfile).
+#  - dependencias: composer audit y npm audit (solo informan; no bloquean).
+name: CI
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir imagen (PHP 8.5, check-platform-reqs incluido)
+        run: docker build -t sgsi-ci .
+      - name: Versión de PHP de la imagen
+        run: docker run --rm --entrypoint php sgsi-ci -v
+      - name: Pruebas backend (Pest) con MySQL desechable
+        run: scripts/pruebas/backend-aislado.sh sgsi-ci
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx vitest run
+      - run: npm run build
+
+  dependencias:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: composer audit
+        run: docker run --rm -v "$PWD":/app -w /app composer:2 composer audit --locked --no-interaction
+      - name: npm audit (dependencias de producción)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high

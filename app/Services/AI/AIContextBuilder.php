@@ -41,12 +41,14 @@ final class AIContextBuilder
         'ISO_27001' => 'cumplimiento',
     ];
 
-    public function __construct(private readonly AIAccessControl $acceso)
-    {
+    public function __construct(
+        private readonly AIAccessControl $acceso,
+        private readonly AIOrganizationContext $organizacion,
+    ) {
     }
 
     /**
-     * @return array{texto: string, consultados: list<string>, denegados: list<string>}
+     * @return array{texto: string, consultados: list<string>, denegados: list<string>, desactivados: list<string>}
      */
     public function paraConsulta(Usuario $usuario, ClasificacionSolicitud $clasificacion, string $mensaje): array
     {
@@ -56,6 +58,7 @@ final class AIContextBuilder
         }
         // Un resumen general consulta todos los módulos que el usuario puede ver.
         if (in_array('dashboard', $modulos, true)) {
+            // (los módulos desactivados se descartan en el bucle, sin consultarlos)
             $modulos = [...$modulos, 'activos', 'riesgos', 'incidentes', 'auditorias', 'documentos', 'cumplimiento'];
         }
         $modulos = array_values(array_unique($modulos));
@@ -63,7 +66,21 @@ final class AIContextBuilder
         $bloques = [];
         $consultados = [];
         $denegados = [];
+        $desactivados = [];
         foreach ($modulos as $modulo) {
+            // Estructura organizacional: solo si la pregunta trata de ella. Es el
+            // mismo catálogo de unidades que cualquier usuario autenticado ve en
+            // los formularios (/catalogos/departamentos); no requiere permiso de módulo.
+            if ($modulo === 'estructura') {
+                $bloques[] = $this->organizacion->estructura();
+                $consultados[] = $modulo;
+                continue;
+            }
+            // Módulo desactivado por la organización: no se consulta ni se ofrece.
+            if (!$this->acceso->moduloActivo($modulo)) {
+                $desactivados[] = $modulo;
+                continue;
+            }
             if (!$this->acceso->puedeModulo($usuario, $modulo)) {
                 $denegados[] = $modulo;
                 continue;
@@ -84,12 +101,16 @@ final class AIContextBuilder
         }
 
         $texto = implode("\n\n", $bloques);
+        if ($desactivados !== []) {
+            $texto .= "\n\n[Módulos] La organización tiene DESACTIVADOS: " . implode(', ', $desactivados)
+                . '. No hay datos disponibles de esos módulos ni sus funciones están activas; si son relevantes, indícalo.';
+        }
         if ($denegados !== []) {
             $texto .= "\n\n[Acceso] El usuario NO tiene permiso para consultar: " . implode(', ', $denegados)
                 . '. No proporciones ni supongas datos de esos módulos; indica que no tiene acceso.';
         }
 
-        return ['texto' => trim($texto), 'consultados' => $consultados, 'denegados' => $denegados];
+        return ['texto' => trim($texto), 'consultados' => $consultados, 'denegados' => $denegados, 'desactivados' => $desactivados];
     }
 
     public function activos(Usuario $usuario): string
@@ -104,7 +125,7 @@ final class AIContextBuilder
         $sinResponsable = $base()->whereNull('responsable_id')->count();
         $criticos = $base()->with('departamento:id,nombre')->orderByDesc('criticidad_calculada')->limit(self::TOP)->get()
             ->map(fn (Activo $a) => "- {$a->nombre} | tipo {$a->tipo->value} | criticidad {$a->criticidad_calculada} (C{$a->confidencialidad}/I{$a->integridad}/D{$a->disponibilidad})"
-                . ($a->departamento ? " | depto. {$a->departamento->nombre}" : ''))
+                . ($a->departamento ? " | unidad {$a->departamento->nombre}" : ''))
             ->implode("\n");
 
         return "[Activos] Total: {$total}. Por tipo: " . $this->par($porTipo) . '. Por criticidad (1-5): ' . $this->par($porCriticidad)

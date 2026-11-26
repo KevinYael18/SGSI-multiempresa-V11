@@ -69,6 +69,11 @@ http.interceptors.response.use(
         };
         // Cuenta suspendida (el backend ya cerró la sesión): se avisa a la SPA
         // para que limpie el estado y lleve al login con el mensaje.
+        // Módulo desactivado por un administrador mientras se usaba: se avisa a la
+        // SPA para refrescar el menú (el backend ya rechazó la petición).
+        if (normalizado.code === 'MODULO_DESACTIVADO' && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('sgsi:modulo-desactivado', { detail: normalizado.details?.modulo }));
+        }
         if (normalizado.code === 'CUENTA_SUSPENDIDA' && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('sgsi:cuenta-suspendida', { detail: normalizado.message }));
         }

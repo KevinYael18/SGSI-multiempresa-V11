@@ -57,5 +57,12 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(NotificacionRepositoryInterface::class, NotificacionRepository::class);
         $this->app->bind(ConfiguracionRepositoryInterface::class, ConfiguracionRepository::class);
         $this->app->bind(ActivityLogRepositoryInterface::class, ActivityLogRepository::class);
+
+        // Plataforma configurable: una instancia por petición o trabajo de cola
+        // (se reinician entre peticiones y jobs) para no consultar la
+        // organización y su marca varias veces en la misma petición.
+        $this->app->scoped(\App\Services\Organizacion\OrganizacionService::class);
+        $this->app->scoped(\App\Services\Organizacion\ModuloService::class);
+        $this->app->scoped(\App\Services\Marca\MarcaService::class);
     }
 }

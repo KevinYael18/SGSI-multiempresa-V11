@@ -12,8 +12,10 @@ use OpenApi\Attributes as OA;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly DashboardService $service)
-    {
+    public function __construct(
+        private readonly DashboardService $service,
+        private readonly \App\Services\Organizacion\ModuloService $modulos,
+    ) {
     }
 
     #[OA\Get(
@@ -25,7 +27,11 @@ class DashboardController extends Controller
     {
         $this->authorize('ver-dashboard');
 
-        return response()->json(['data' => $this->service->paraUsuario($request->user())]);
+        // Sin indicadores de módulos desactivados (no se muestran ni se calculan en la vista).
+        return response()->json([
+            'data' => $this->modulos->filtrarIndicadores($this->service->paraUsuario($request->user())),
+            'modulos_activos' => $this->modulos->activos(),
+        ]);
     }
 
     #[OA\Get(path: '/api/v1/dashboard/matriz-riesgo', tags: ['Dashboard'], summary: 'Datos para la matriz de riesgo 5x5 visual (heatmap)')]
@@ -45,16 +51,25 @@ class DashboardController extends Controller
     {
         $this->authorize('ver-dashboard');
 
-        return response()->json(['data' => [
-            'incidentes_por_estado' => $this->service->incidentesPorEstado(),
-            'ultimos_incidentes' => $this->service->ultimosIncidentes(),
-            'documentos_recientes' => $this->service->documentosRecientes(),
-            'proximas_auditorias' => $this->service->proximasAuditorias(),
-            'riesgos_por_nivel' => $this->service->riesgosPorNivel(),
-            'auditorias_por_estado' => $this->service->auditoriasPorEstado(),
-            'computadoras_por_laboratorio' => $request->user()->can('inventario.ver') ? $this->service->computadorasPorLaboratorio() : [],
+        // Cada serie se calcula solo si su módulo está activo; si no, llega vacía
+        // (mismas claves de siempre: el frontend no cambia de contrato).
+        $series = [
+            'incidentes_por_estado' => fn () => $this->service->incidentesPorEstado(),
+            'ultimos_incidentes' => fn () => $this->service->ultimosIncidentes(),
+            'documentos_recientes' => fn () => $this->service->documentosRecientes(),
+            'proximas_auditorias' => fn () => $this->service->proximasAuditorias(),
+            'riesgos_por_nivel' => fn () => $this->service->riesgosPorNivel(),
+            'auditorias_por_estado' => fn () => $this->service->auditoriasPorEstado(),
+            'computadoras_por_laboratorio' => fn () => $request->user()->can('inventario.ver') ? $this->service->computadorasPorLaboratorio() : [],
             // La bitácora solo la ve el Administrador (misma regla que el módulo Bitácora).
-            'actividad_reciente' => $request->user()->rol?->nombre === 'Administrador' ? $this->service->actividadReciente() : [],
-        ]]);
+            'actividad_reciente' => fn () => $request->user()->rol?->nombre === 'Administrador' ? $this->service->actividadReciente() : [],
+        ];
+        $disponibles = $this->modulos->filtrarIndicadores($series);
+        $datos = [];
+        foreach ($series as $clave => $calcular) {
+            $datos[$clave] = isset($disponibles[$clave]) ? $calcular() : [];
+        }
+
+        return response()->json(['data' => $datos]);
     }
 }

@@ -7,6 +7,8 @@ namespace App\Services\AI;
 use App\Exceptions\AutorizacionInsuficienteException;
 use App\Models\Activo;
 use App\Models\Usuario;
+use App\Services\Organizacion\ModuloService;
+use App\Support\Modulos\CatalogoModulos;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -17,7 +19,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class AIAccessControl
 {
-    /** Módulo de GSI UPTex → permiso de lectura que exige. */
+    /** Módulo de la plataforma → permiso de lectura que exige. */
     public const PERMISO_MODULO = [
         'activos' => 'activos.ver',
         'riesgos' => 'riesgos.ver',
@@ -30,6 +32,10 @@ final class AIAccessControl
 
     /** @var array<string, bool> caché por petición */
     private array $cache = [];
+
+    public function __construct(private readonly ModuloService $modulos)
+    {
+    }
 
     public function puede(Usuario $usuario, string $permiso): bool
     {
@@ -45,11 +51,22 @@ final class AIAccessControl
         }
     }
 
+    /**
+     * El usuario puede consultar el módulo a través del asistente si (1) la
+     * organización lo tiene ACTIVO y (2) su rol tiene el permiso de lectura:
+     * las mismas dos condiciones que exige la API para consultarlo directamente.
+     */
     public function puedeModulo(Usuario $usuario, string $modulo): bool
     {
         $permiso = self::PERMISO_MODULO[$modulo] ?? null;
 
-        return $permiso !== null && $this->puede($usuario, $permiso);
+        return $permiso !== null && $this->moduloActivo($modulo) && $this->puede($usuario, $permiso);
+    }
+
+    /** Estado del módulo para la organización (CatalogoModulos usa las mismas claves). */
+    public function moduloActivo(string $modulo): bool
+    {
+        return ! CatalogoModulos::existe($modulo) || $this->modulos->estaActivo($modulo);
     }
 
     /** @return list<string> módulos que el usuario puede consultar a través del asistente */

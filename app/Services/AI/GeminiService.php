@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ÚNICA conexión de GSI UPTex con Google Gemini (proveedor interno de SGSI
+ * ÚNICA conexión de la plataforma con Google Gemini (proveedor interno de SGSI
  * Intelligence Assistant). Evoluciona la conexión que vivía en
  * IaRiesgoService: misma API, misma clave, mismas precauciones (clave en
  * cabecera, timeout, reintento ante 503), ahora reutilizable por todos los

@@ -21,9 +21,10 @@
 
 {{-- Pie --}}
 <x-slot:footer>
+@php($m = app(\App\Services\Marca\MarcaService::class)->paraCorreo())
 <x-mail::footer>
-© {{ date('Y') }} {{ config('sgsi.correo.institucion', 'Universidad Politécnica de Texcoco') }} · SGSI UPTex.
-Mensaje automático y confidencial del Sistema de Gestión de Seguridad de la Información; por favor, no respondas a este correo.
+© {{ date('Y') }} {{ $m['nombre'] }} · {{ $m['nombre_corto'] }}.
+{{ $m['pie'] ?: 'Mensaje automático y confidencial del Sistema de Gestión de Seguridad de la Información; por favor, no respondas a este correo.' }}
 </x-mail::footer>
 </x-slot:footer>
 </x-mail::layout>

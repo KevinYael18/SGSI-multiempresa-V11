@@ -84,7 +84,7 @@
       </div>
 
       <div class="dash__paneles dash__paneles--listas">
-        <AppCard titulo="Últimos incidentes" icono="incidentes" class="aparecer">
+        <AppCard v-if="organizacion.moduloActivo('incidentes')" titulo="Últimos incidentes" icono="incidentes" class="aparecer">
           <ul v-if="graficas.ultimos_incidentes?.length" class="lista-reciente">
             <li v-for="inc in graficas.ultimos_incidentes" :key="inc.uuid">
               <RouterLink :to="{ name: 'incidentes.detalle', params: { uuid: inc.uuid } }">
@@ -97,7 +97,7 @@
           <p v-else class="lista-reciente__vacio"><AppIcon name="bandeja" :size="20" />Sin incidentes registrados.</p>
         </AppCard>
 
-        <AppCard titulo="Documentos recientes" icono="documentos" class="aparecer">
+        <AppCard v-if="organizacion.moduloActivo('documentos')" titulo="Documentos recientes" icono="documentos" class="aparecer">
           <ul v-if="graficas.documentos_recientes?.length" class="lista-reciente">
             <li v-for="doc in graficas.documentos_recientes" :key="doc.uuid">
               <RouterLink :to="{ name: 'documentos.detalle', params: { uuid: doc.uuid } }">
@@ -110,7 +110,7 @@
           <p v-else class="lista-reciente__vacio"><AppIcon name="bandeja" :size="20" />Sin documentos registrados.</p>
         </AppCard>
 
-        <AppCard titulo="Próximas auditorías" icono="auditorias" class="aparecer">
+        <AppCard v-if="organizacion.moduloActivo('auditorias')" titulo="Próximas auditorías" icono="auditorias" class="aparecer">
           <ul v-if="graficas.proximas_auditorias?.length" class="lista-reciente">
             <li v-for="a in graficas.proximas_auditorias" :key="a.id">
               <RouterLink :to="{ name: 'auditorias.detalle', params: { id: a.id } }">
@@ -129,6 +129,7 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue';
+import { useOrganizacionStore } from '../../stores/organizacion';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
@@ -207,11 +208,15 @@ const fechaHoy = computed(() => {
     return texto.charAt(0).toUpperCase() + texto.slice(1);
 });
 
+// Widgets según los módulos activos de la organización (el backend ya filtra los indicadores).
+const organizacion = useOrganizacionStore();
+
 onMounted(async () => {
     try {
         const [{ data: kpiRes }, { data: matrizRes }, { data: graficasRes }] = await Promise.all([
             dashboardApi.kpis(),
-            dashboardApi.matrizRiesgo().catch(() => ({ data: { data: [] } })),
+            // Sin el módulo de riesgos no se pide la matriz (el backend respondería 403).
+            organizacion.moduloActivo('riesgos') ? dashboardApi.matrizRiesgo().catch(() => ({ data: { data: [] } })) : Promise.resolve({ data: { data: [] } }),
             dashboardApi.graficas().catch(() => ({ data: { data: {} } })),
         ]);
         kpis.value = kpiRes.data;
@@ -255,7 +260,7 @@ onMounted(async () => {
 .dash__hero-avatar:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .dash__hero-avatar-editar {
     position: absolute; right: -2px; bottom: 2px; width: 26px; height: 26px; border-radius: 50%;
-    display: grid; place-items: center; background: #fff; color: #0A7A3D; box-shadow: var(--shadow-sm);
+    display: grid; place-items: center; background: #fff; color: var(--c-primary-on-light); box-shadow: var(--shadow-sm);
     opacity: 0; transform: scale(0.8); transition: opacity var(--transition-fast), transform var(--transition-fast);
 }
 .dash__hero-avatar:hover .dash__hero-avatar-editar, .dash__hero-avatar:focus-visible .dash__hero-avatar-editar { opacity: 1; transform: scale(1); }
@@ -272,7 +277,7 @@ onMounted(async () => {
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 .dash__sello-icono {
-    display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #fff; color: #0A7A3D;
+    display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #fff; color: var(--c-primary-on-light);
 }
 .dash__sello-texto { display: flex; flex-direction: column; font-size: var(--text-xs); color: rgba(255, 255, 255, 0.85); line-height: 1.3; }
 .dash__sello-texto strong { font-family: var(--font-display); font-size: var(--text-base); color: #fff; }

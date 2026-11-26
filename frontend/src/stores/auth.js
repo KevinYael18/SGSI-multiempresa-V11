@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { useOrganizacionStore } from './organizacion';
 import authApi from '../api/auth';
 import { limpiarCachesPwa } from '../pwa/servicio';
 import { desactivarPush } from '../pwa/push';
@@ -54,6 +55,8 @@ export const useAuthStore = defineStore('auth', {
                 await authApi.logout();
             } finally {
                 this.usuario = null;
+                // El siguiente usuario puede tener otro rol: se vuelve a pedir el contexto.
+                useOrganizacionStore().olvidarContexto();
                 // PWA: vacía las cachés del Service Worker (solo archivos públicos de
                 // la interfaz). No toca cookies ni la sesión del servidor; no bloquea.
                 limpiarCachesPwa();

@@ -6,20 +6,13 @@
   >
     <div class="sidebar__marca">
       <RouterLink :to="{ name: 'dashboard' }" class="sidebar__logo-enlace" title="Ir al dashboard">
-        <img
-          v-if="!compacto"
-          src="../../assets/logo-uptex-completo.png"
-          alt="Universidad Politécnica de Texcoco"
-          class="sidebar__logo"
-          width="720" height="462"
-        />
-        <img
-          v-else
-          src="../../assets/logo-uptex-marca.png"
-          alt="UPTex"
-          class="sidebar__logo sidebar__logo--marca"
-          width="480" height="223"
-        />
+        <!-- Logo de la organización (MarcaService); sin logo propio, el inicial de UPTex. -->
+        <template v-if="organizacion.logo('principal')">
+          <img :src="organizacion.logo(compacto ? 'compacto' : 'principal')" :alt="organizacion.nombre"
+               class="sidebar__logo" :class="{ 'sidebar__logo--marca': compacto, 'sidebar__logo--placa': organizacion.logoOscuro }" />
+        </template>
+        <img v-else-if="!compacto" src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" class="sidebar__logo" width="720" height="462" />
+        <img v-else src="../../assets/logo-uptex-marca.png" :alt="organizacion.nombre" class="sidebar__logo sidebar__logo--marca" width="480" height="223" />
       </RouterLink>
       <button class="sidebar__cerrar-movil" aria-label="Cerrar menú" @click="ui.cerrarMenuMovil()">
         <AppIcon name="cerrar" :size="20" />
@@ -28,7 +21,7 @@
 
     <div v-if="!compacto" class="sidebar__sistema">
       <span class="sidebar__sistema-icono"><AppIcon name="escudo" :size="14" grosor="2.2" /></span>
-      <span>SGSI · Seguridad de la Información</span>
+      <span>{{ organizacion.nombreCorto }} · Seguridad de la Información</span>
     </div>
 
     <nav class="sidebar__nav">
@@ -60,12 +53,14 @@
 
 <script setup>
 import { useUiStore } from '../../stores/ui';
+import { useOrganizacionStore } from '../../stores/organizacion';
 import { useNavegacion } from '../../composables/useNavegacion';
 import AppIcon from '../ui/AppIcon.vue';
 import { computed } from 'vue';
 import { useMediaQuery } from '../../composables/useMediaQuery';
 
 const ui = useUiStore();
+const organizacion = useOrganizacionStore();
 // La lista de módulos y sus reglas de permisos viven en useNavegacion.js
 // (misma lógica que antes estaba aquí, compartida con la barra móvil).
 const { grupos } = useNavegacion();
@@ -181,4 +176,6 @@ const compacto = computed(() => ui.sidebarColapsado && esEscritorio.value);
     .sidebar--colapsado .sidebar__link { justify-content: flex-start; padding: 9px 12px; }
     .sidebar__link { min-height: 46px; }
 }
+/* Logo oscuro de la organización: en modo oscuro va sobre una placa clara para seguir siendo visible. */
+:global([data-theme='dark']) .sidebar__logo--placa { background: #fff; border-radius: 8px; padding: 4px; }
 </style>

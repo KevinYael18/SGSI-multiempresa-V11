@@ -5,7 +5,7 @@
     Mail y clientes móviles. Por eso se usan tablas, estilos EN LÍNEA, ancho
     máximo de 600 px y un botón "a prueba de balas" con VML para Outlook.
 
-    El logotipo se incrusta como imagen CID (adjunto en línea), no como URL
+    El logotipo (de la organización, MarcaService) se incrusta como imagen CID (adjunto en línea), no como URL
     ni como data: URI — Gmail y Outlook bloquean las data: URI, y una URL
     local (localhost / IP de la red Wi-Fi) no es accesible desde Internet.
 
@@ -13,14 +13,22 @@
                $institucion, $sitioWeb (opcional), $message (Illuminate\Mail\Message)
 --}}
 @php
-    $rutaLogo = resource_path('images/correo/logo-uptex.png');
-    $logo = (isset($message) && $message instanceof \Illuminate\Mail\Message && is_file($rutaLogo))
+    // Identidad de la organización (MarcaService::paraCorreo): sin marca propia
+    // son exactamente los colores y el logotipo de UPTex de siempre.
+    $m = app(\App\Services\Marca\MarcaService::class)->paraCorreo();
+    $rutaLogo = $m['logo_ruta'];
+    $logo = (isset($message) && $message instanceof \Illuminate\Mail\Message && $rutaLogo && is_file($rutaLogo))
         ? $message->embed($rutaLogo)
         : null;
     $primerNombre = trim(explode(' ', trim($nombre))[0] ?? '');
     $anio = now()->year;
-    $verde = '#0A7A3D';
-    $verdeOscuro = '#075E2F';
+    $verde = $m['primario'];
+    $verdeOscuro = $m['primario_oscuro'];
+    $lima = $m['secundario'];
+    $rojo = $m['acento'];
+    $textoBoton = $m['texto_boton'];
+    $sistema = $m['nombre_corto'];
+    $tinteClaro = \App\Support\Marca\Color::mezclar($verde, '#FFFFFF', 0.8);
     $tinta = '#161B1D';
     $texto = '#3D474C';
     $tenue = '#6B747B';
@@ -36,7 +44,7 @@
     <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
     <meta name="color-scheme" content="light">
     <meta name="supported-color-schemes" content="light">
-    <title>Restablece tu contraseña · SGSI UPTex</title>
+    <title>Restablece tu contraseña · {{ $sistema }}</title>
     <!--[if mso]>
     <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
     <style>table, td, p, a, span { font-family: Arial, Helvetica, sans-serif !important; }</style>
@@ -65,7 +73,7 @@
 <body style="margin:0; padding:0; background-color:#EEF2EF;">
     {{-- Preheader: texto de vista previa en la bandeja de entrada (oculto en el cuerpo). --}}
     <div style="display:none; font-size:1px; line-height:1px; max-height:0; max-width:0; opacity:0; overflow:hidden; mso-hide:all;">
-        Usa el enlace seguro para crear una nueva contraseña de SGSI UPTex. Es válido durante {{ $vigencia }} y solo funciona una vez.
+        Usa el enlace seguro para crear una nueva contraseña de {{ $sistema }}. Es válido durante {{ $vigencia }} y solo funciona una vez.
         &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
     </div>
 
@@ -80,9 +88,9 @@
                         <td style="padding:0; font-size:0; line-height:0;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
-                                    <td width="40%" height="5" style="background-color:#0A7A3D; font-size:0; line-height:0;">&nbsp;</td>
-                                    <td width="24%" height="5" style="background-color:#7AB51D; font-size:0; line-height:0;">&nbsp;</td>
-                                    <td width="20%" height="5" style="background-color:#C8102E; font-size:0; line-height:0;">&nbsp;</td>
+                                    <td width="40%" height="5" style="background-color:{{ $verde }}; font-size:0; line-height:0;">&nbsp;</td>
+                                    <td width="24%" height="5" style="background-color:{{ $lima }}; font-size:0; line-height:0;">&nbsp;</td>
+                                    <td width="20%" height="5" style="background-color:{{ $rojo }}; font-size:0; line-height:0;">&nbsp;</td>
                                     <td width="16%" height="5" style="background-color:#9AA2A8; font-size:0; line-height:0;">&nbsp;</td>
                                 </tr>
                             </table>
@@ -96,13 +104,13 @@
                                 <tr>
                                     <td class="encabezado-col" valign="middle" width="50%" style="text-align:left;">
                                         @if ($logo)
-                                            <img src="{{ $logo }}" width="150" height="70" alt="UPTex — {{ $institucion }}" style="display:inline-block; width:150px; max-width:150px; height:auto; border:0;">
+                                            <img src="{{ $logo }}" width="150" height="70" alt="{{ $institucion }}" style="display:inline-block; width:150px; max-width:150px; height:auto; border:0;">
                                         @else
-                                            <span style="font-family:{{ $fuente }}; font-size:26px; font-weight:800; letter-spacing:-0.5px; color:{{ $verde }};">UPTex</span>
+                                            <span style="font-family:{{ $fuente }}; font-size:26px; font-weight:800; letter-spacing:-0.5px; color:{{ $verde }};">{{ $sistema }}</span>
                                         @endif
                                     </td>
                                     <td class="encabezado-col encabezado-sello" valign="middle" width="50%" style="text-align:right;">
-                                        <span style="display:inline-block; font-family:{{ $fuente }}; font-size:11px; line-height:14px; font-weight:700; letter-spacing:1.6px; text-transform:uppercase; color:{{ $verde }}; background-color:#E5F3EA; border:1px solid #CBE6D4; border-radius:999px; padding:6px 12px;">SGSI&nbsp;UPTex</span>
+                                        <span style="display:inline-block; font-family:{{ $fuente }}; font-size:11px; line-height:14px; font-weight:700; letter-spacing:1.6px; text-transform:uppercase; color:{{ $verde }}; background-color:#E5F3EA; border:1px solid #CBE6D4; border-radius:999px; padding:6px 12px;">{{ $sistema }}</span>
                                         <div style="font-family:{{ $fuente }}; font-size:12px; line-height:17px; color:{{ $tenue }}; padding-top:8px;">
                                             Sistema de Gestión de<br>Seguridad de la Información
                                         </div>
@@ -117,14 +125,14 @@
                         <td style="padding:0;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
-                                    <td class="px" bgcolor="{{ $verde }}" style="padding:30px 40px 30px 40px; background-color:{{ $verde }}; background-image:linear-gradient(135deg, #075E2F 0%, #0A7A3D 55%, #3E9A2C 100%);">
-                                        <div style="font-family:{{ $fuente }}; font-size:11px; line-height:14px; font-weight:700; letter-spacing:1.8px; text-transform:uppercase; color:#CDEBD7;">
+                                    <td class="px" bgcolor="{{ $verde }}" style="padding:30px 40px 30px 40px; background-color:{{ $verde }}; background-image:linear-gradient(135deg, {{ $verdeOscuro }} 0%, {{ $verde }} 55%, {{ $lima }} 100%);">
+                                        <div style="font-family:{{ $fuente }}; font-size:11px; line-height:14px; font-weight:700; letter-spacing:1.8px; text-transform:uppercase; color:{{ $tinteClaro }};">
                                             Seguridad de tu cuenta
                                         </div>
                                         <h1 class="titulo" style="margin:8px 0 0 0; font-family:{{ $fuente }}; font-size:26px; line-height:33px; font-weight:700; color:#FFFFFF;">
                                             Restablecimiento de contraseña
                                         </h1>
-                                        <div style="font-family:{{ $fuente }}; font-size:13px; line-height:19px; color:#DDF1E4; padding-top:6px;">
+                                        <div style="font-family:{{ $fuente }}; font-size:13px; line-height:19px; color:{{ $tinteClaro }}; padding-top:6px;">
                                             {{ $institucion }}
                                         </div>
                                     </td>
@@ -140,7 +148,7 @@
                                 Hola{{ $primerNombre !== '' ? ', ' . $primerNombre : '' }}.
                             </p>
                             <p style="margin:0 0 14px 0; font-size:15px; line-height:24px; color:{{ $texto }};">
-                                Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en <strong style="color:{{ $tinta }};">SGSI UPTex</strong>.
+                                Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en <strong style="color:{{ $tinta }};">{{ $sistema }}</strong>.
                             </p>
                             <p style="margin:0 0 26px 0; font-size:15px; line-height:24px; color:{{ $texto }};">
                                 Para continuar, presiona el siguiente botón. Se abrirá una página segura del sistema en la que podrás establecer tu nueva contraseña.
@@ -157,12 +165,12 @@
                                         <!--[if mso]>
                                         <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{ $url }}" style="height:52px; v-text-anchor:middle; width:330px;" arcsize="20%" stroke="f" fillcolor="{{ $verde }}">
                                             <w:anchorlock/>
-                                            <center style="color:#FFFFFF; font-family:Arial, sans-serif; font-size:15px; font-weight:bold; letter-spacing:1px;">RESTABLECER MI CONTRASEÑA</center>
+                                            <center style="color:{{ $textoBoton }}; font-family:Arial, sans-serif; font-size:15px; font-weight:bold; letter-spacing:1px;">RESTABLECER MI CONTRASEÑA</center>
                                         </v:roundrect>
                                         <![endif]-->
                                         <!--[if !mso]><!-->
                                         <a href="{{ $url }}" target="_blank" rel="noopener" class="boton-enlace"
-                                           style="display:inline-block; min-width:280px; padding:16px 34px; font-family:{{ $fuente }}; font-size:15px; line-height:20px; font-weight:700; letter-spacing:1px; color:#FFFFFF; text-decoration:none; text-align:center; background-color:{{ $verde }}; border:1px solid {{ $verde }}; border-radius:10px; box-shadow:0 8px 18px -8px rgba(10,122,61,0.65);">
+                                           style="display:inline-block; min-width:280px; padding:16px 34px; font-family:{{ $fuente }}; font-size:15px; line-height:20px; font-weight:700; letter-spacing:1px; color:{{ $textoBoton }}; text-decoration:none; text-align:center; background-color:{{ $verde }}; border:1px solid {{ $verde }}; border-radius:10px; box-shadow:0 8px 18px -8px rgba(10,122,61,0.65);">
                                             RESTABLECER MI CONTRASEÑA
                                         </a>
                                         <!--<![endif]-->
@@ -232,7 +240,7 @@
                                     <td style="text-align:center;">
                                         <div style="font-size:14px; line-height:20px; font-weight:700; color:{{ $tinta }};">{{ $institucion }}</div>
                                         <div style="font-size:12px; line-height:18px; color:{{ $tenue }}; padding-top:2px;">
-                                            SGSI UPTex · Sistema de Gestión de Seguridad de la Información · ISO/IEC 27001:2022
+                                            {{ $sistema }} · Sistema de Gestión de Seguridad de la Información · ISO/IEC 27001:2022
                                         </div>
                                         @if ($sitioWeb !== '')
                                             <div style="font-size:12px; line-height:18px; padding-top:6px;">
@@ -241,9 +249,9 @@
                                         @endif
                                         <table role="presentation" width="64" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:16px auto;">
                                             <tr>
-                                                <td width="26" height="3" style="background-color:#0A7A3D; font-size:0; line-height:0;">&nbsp;</td>
-                                                <td width="16" height="3" style="background-color:#7AB51D; font-size:0; line-height:0;">&nbsp;</td>
-                                                <td width="12" height="3" style="background-color:#C8102E; font-size:0; line-height:0;">&nbsp;</td>
+                                                <td width="26" height="3" style="background-color:{{ $verde }}; font-size:0; line-height:0;">&nbsp;</td>
+                                                <td width="16" height="3" style="background-color:{{ $lima }}; font-size:0; line-height:0;">&nbsp;</td>
+                                                <td width="12" height="3" style="background-color:{{ $rojo }}; font-size:0; line-height:0;">&nbsp;</td>
                                                 <td width="10" height="3" style="background-color:#9AA2A8; font-size:0; line-height:0;">&nbsp;</td>
                                             </tr>
                                         </table>

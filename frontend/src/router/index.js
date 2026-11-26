@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { useOrganizacionStore } from '../stores/organizacion';
 
 const routes = [
     {
@@ -28,32 +29,32 @@ const routes = [
             { path: '', name: 'dashboard', component: () => import('../views/dashboard/DashboardView.vue') },
 
             // SGSI Intelligence Assistant (los permisos reales los valida el backend: ia.usar).
-            { path: 'asistente', name: 'asistente', component: () => import('../views/asistente/AsistenteView.vue') },
+            { path: 'asistente', name: 'asistente', component: () => import('../views/asistente/AsistenteView.vue'), meta: { modulo: 'asistente_ia' } },
 
-            { path: 'activos', name: 'activos.lista', component: () => import('../views/activos/ActivosListView.vue') },
-            { path: 'activos/:uuid', name: 'activos.detalle', component: () => import('../views/activos/ActivoDetailView.vue'), props: true },
+            { path: 'activos', name: 'activos.lista', component: () => import('../views/activos/ActivosListView.vue'), meta: { modulo: 'activos' } },
+            { path: 'activos/:uuid', name: 'activos.detalle', component: () => import('../views/activos/ActivoDetailView.vue'), props: true, meta: { modulo: 'activos' } },
 
             // Inventario tecnológico (edificios → laboratorios → computadoras; catálogo de software)
-            { path: 'inventario', name: 'inventario', component: () => import('../views/inventario/InventarioView.vue') },
-            { path: 'inventario/laboratorios/:id', name: 'inventario.laboratorio', component: () => import('../views/inventario/LaboratorioView.vue'), props: true },
-            { path: 'inventario/computadoras/:uuid', name: 'inventario.computadora', component: () => import('../views/inventario/ComputadoraDetailView.vue'), props: true },
-            { path: 'inventario/ubicaciones', name: 'inventario.ubicaciones', component: () => import('../views/inventario/UbicacionesView.vue') },
-            { path: 'inventario/software', name: 'inventario.software', component: () => import('../views/inventario/SoftwareCatalogoView.vue') },
+            { path: 'inventario', name: 'inventario', component: () => import('../views/inventario/InventarioView.vue'), meta: { modulo: 'inventario' } },
+            { path: 'inventario/laboratorios/:id', name: 'inventario.laboratorio', component: () => import('../views/inventario/LaboratorioView.vue'), props: true, meta: { modulo: 'inventario' } },
+            { path: 'inventario/computadoras/:uuid', name: 'inventario.computadora', component: () => import('../views/inventario/ComputadoraDetailView.vue'), props: true, meta: { modulo: 'inventario' } },
+            { path: 'inventario/ubicaciones', name: 'inventario.ubicaciones', component: () => import('../views/inventario/UbicacionesView.vue'), meta: { modulo: 'inventario' } },
+            { path: 'inventario/software', name: 'inventario.software', component: () => import('../views/inventario/SoftwareCatalogoView.vue'), meta: { modulo: 'inventario' } },
 
-            { path: 'riesgos', name: 'riesgos.lista', component: () => import('../views/riesgos/RiesgosListView.vue') },
+            { path: 'riesgos', name: 'riesgos.lista', component: () => import('../views/riesgos/RiesgosListView.vue'), meta: { modulo: 'riesgos' } },
 
-            { path: 'incidentes', name: 'incidentes.lista', component: () => import('../views/incidentes/IncidentesListView.vue') },
-            { path: 'incidentes/:uuid', name: 'incidentes.detalle', component: () => import('../views/incidentes/IncidenteDetailView.vue'), props: true },
+            { path: 'incidentes', name: 'incidentes.lista', component: () => import('../views/incidentes/IncidentesListView.vue'), meta: { modulo: 'incidentes' } },
+            { path: 'incidentes/:uuid', name: 'incidentes.detalle', component: () => import('../views/incidentes/IncidenteDetailView.vue'), props: true, meta: { modulo: 'incidentes' } },
 
-            { path: 'auditorias', name: 'auditorias.lista', component: () => import('../views/auditorias/AuditoriasListView.vue') },
-            { path: 'auditorias/:id', name: 'auditorias.detalle', component: () => import('../views/auditorias/AuditoriaDetailView.vue'), props: true },
-            { path: 'acciones-correctivas', name: 'acciones-correctivas.lista', component: () => import('../views/auditorias/AccionesCorrectivasListView.vue') },
+            { path: 'auditorias', name: 'auditorias.lista', component: () => import('../views/auditorias/AuditoriasListView.vue'), meta: { modulo: 'auditorias' } },
+            { path: 'auditorias/:id', name: 'auditorias.detalle', component: () => import('../views/auditorias/AuditoriaDetailView.vue'), props: true, meta: { modulo: 'auditorias' } },
+            { path: 'acciones-correctivas', name: 'acciones-correctivas.lista', component: () => import('../views/auditorias/AccionesCorrectivasListView.vue'), meta: { modulo: 'auditorias' } },
 
-            { path: 'documentos', name: 'documentos.lista', component: () => import('../views/documentos/DocumentosListView.vue') },
-            { path: 'documentos/:uuid', name: 'documentos.detalle', component: () => import('../views/documentos/DocumentoDetailView.vue'), props: true },
+            { path: 'documentos', name: 'documentos.lista', component: () => import('../views/documentos/DocumentosListView.vue'), meta: { modulo: 'documentos' } },
+            { path: 'documentos/:uuid', name: 'documentos.detalle', component: () => import('../views/documentos/DocumentoDetailView.vue'), props: true, meta: { modulo: 'documentos' } },
 
-            { path: 'cumplimiento', name: 'cumplimiento', component: () => import('../views/cumplimiento/CumplimientoView.vue') },
-            { path: 'reportes', name: 'reportes', component: () => import('../views/reportes/ReportesView.vue') },
+            { path: 'cumplimiento', name: 'cumplimiento', component: () => import('../views/cumplimiento/CumplimientoView.vue'), meta: { modulo: 'cumplimiento' } },
+            { path: 'reportes', name: 'reportes', component: () => import('../views/reportes/ReportesView.vue'), meta: { modulo: 'reportes' } },
 
             { path: 'notificaciones', name: 'notificaciones', component: () => import('../views/notificaciones/NotificacionesView.vue') },
 
@@ -62,6 +63,13 @@ const routes = [
             // Módulo «Mi perfil»: disponible para cualquier usuario autenticado (solo su propio perfil).
             { path: 'perfil', name: 'perfil', component: () => import('../views/perfil/PerfilView.vue') },
 
+            // Plataforma configurable: identidad, marca, estructura, módulos y preferencias.
+            {
+                path: 'configuracion/organizacion',
+                name: 'organizacion',
+                component: () => import('../views/config/OrganizacionView.vue'),
+                meta: { soloAdmin: true },
+            },
             {
                 path: 'configuracion',
                 name: 'configuracion',
@@ -87,6 +95,14 @@ const routes = [
               meta: { soloAdmin: true },
             },
         ],
+    },
+    // Asistente de configuración inicial: pantalla completa, solo para una
+    // instalación nueva (organización sin configurar) y solo Administrador.
+    {
+        path: '/asistente-inicial',
+        name: 'asistente-inicial',
+        component: () => import('../views/config/AsistenteInicialView.vue'),
+        meta: { requiereAuth: true, soloAdmin: true },
     },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue') },
 ];
@@ -124,6 +140,25 @@ router.beforeEach(async (to) => {
 
     if (to.meta.soloAdmin && !auth.esAdministrador) {
         return { name: 'dashboard' };
+    }
+
+    // Contexto de la organización (módulos activos y asistente inicial): una vez por sesión.
+    const organizacion = useOrganizacionStore();
+    if (!organizacion.contextoCargado) {
+        await organizacion.cargarContexto().catch(() => {});
+    }
+
+    // Instalación nueva: el administrador completa primero el asistente.
+    if (organizacion.asistente.pendiente && organizacion.asistente.puede_configurar && to.name !== 'asistente-inicial') {
+        return { name: 'asistente-inicial' };
+    }
+    if (to.name === 'asistente-inicial' && !organizacion.asistente.pendiente) {
+        return { name: 'dashboard' };
+    }
+
+    // Módulo desactivado por la organización: el backend respondería 403.
+    if (to.meta.modulo && !organizacion.moduloActivo(to.meta.modulo)) {
+        return { name: 'dashboard', query: { modulo_desactivado: to.meta.modulo } };
     }
 
     return true;

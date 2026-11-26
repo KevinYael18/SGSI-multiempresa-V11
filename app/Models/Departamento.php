@@ -14,7 +14,20 @@ class Departamento extends Model
     use HasFactory;
 
     protected $table = 'departamentos';
-    protected $fillable = ['clave', 'nombre'];
+    protected $fillable = ['clave', 'nombre', 'parent_id', 'tipo_unidad', 'descripcion', 'activo', 'orden'];
+
+    protected $casts = ['activo' => 'boolean', 'orden' => 'integer'];
+
+    /** Unidad superior en la estructura organizacional (null = unidad raíz). */
+    public function padre(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function hijos(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id');
+    }
 
     public function ubicaciones(): HasMany
     {

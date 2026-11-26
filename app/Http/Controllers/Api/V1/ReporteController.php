@@ -179,6 +179,8 @@ class ReporteController extends Controller
 
     private function descargarXlsx(Spreadsheet $hoja, string $nombreArchivo): Response
     {
+        // Identidad de la organización (encabezado, propiedades e impresión); los datos no se mueven.
+        \App\Support\Marca\MarcaExcel::aplicar($hoja, 'Reporte de ' . mb_strtolower($hoja->getSheet(0)->getTitle()));
         $writer = new Xlsx($hoja);
         $rutaTemporal = tempnam(sys_get_temp_dir(), 'sgsi_xlsx_');
         $writer->save($rutaTemporal);

@@ -16,7 +16,7 @@
         </RouterView>
       </main>
       <footer class="shell__pie">
-        <span>© Universidad Politécnica de Texcoco</span>
+        <span>© {{ organizacion.nombre }}</span>
         <span class="shell__pie-sep" aria-hidden="true">·</span>
         <span>Sistema de Gestión de Seguridad de la Información — ISO/IEC 27001:2022</span>
       </footer>
@@ -27,6 +27,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Sidebar from './Sidebar.vue';

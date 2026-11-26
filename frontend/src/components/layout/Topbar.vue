@@ -6,7 +6,8 @@
       </button>
 
       <RouterLink :to="{ name: 'dashboard' }" class="topbar__marca" aria-label="Ir al dashboard">
-        <img src="../../assets/logo-uptex-marca.png" alt="UPTex" width="480" height="223" />
+        <img v-if="organizacion.logo('compacto')" :src="organizacion.logo('compacto')" :alt="organizacion.nombre" :class="{ 'topbar__logo--placa': organizacion.logoOscuro }" />
+        <img v-else src="../../assets/logo-uptex-marca.png" :alt="organizacion.nombre" width="480" height="223" />
         <span class="topbar__marca-texto">SGSI</span>
       </RouterLink>
 
@@ -113,6 +114,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
@@ -301,4 +304,5 @@ watch(() => route.fullPath, () => {
 @media (max-width: 360px) {
     .topbar__marca img { width: 54px; }
 }
+:global([data-theme='dark']) .topbar__logo--placa { background: #fff; border-radius: 6px; padding: 2px; }
 </style>

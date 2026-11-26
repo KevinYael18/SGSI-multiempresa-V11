@@ -7,11 +7,12 @@
 
       <div class="login__marca">
         <div class="login__logo-placa">
-          <img src="../../assets/logo-uptex-completo.png" alt="Universidad Politécnica de Texcoco" class="login__logo" width="720" height="462" />
+          <img v-if="organizacion.logo('principal')" :src="organizacion.logo('principal')" :alt="organizacion.nombre" class="login__logo" />
+          <img v-else src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" class="login__logo" width="720" height="462" />
         </div>
         <span class="login__franja" aria-hidden="true" />
-        <h1>SGSI UPTex</h1>
-        <p class="login__lema">Sistema de Gestión de Seguridad de la Información<br />Universidad Politécnica de Texcoco</p>
+        <h1>{{ organizacion.nombreCorto }}</h1>
+        <p class="login__lema">{{ organizacion.nombreSistema }}<br />{{ organizacion.nombre }}</p>
 
         <ul class="login__puntos">
           <li><span><AppIcon name="cumplimiento" :size="18" /></span>Alineado a ISO/IEC 27001:2022</li>
@@ -47,7 +48,7 @@
           <p class="login__paso2">
             {{ usarRecuperacion
               ? 'Escribe uno de los códigos de recuperación que guardaste al activar la verificación en dos pasos.'
-              : 'Abre tu app autenticadora y escribe el código de 6 dígitos de SGSI UPTex.' }}
+              : `Abre tu app autenticadora y escribe el código de 6 dígitos de ${organizacion.nombreCorto}.` }}
           </p>
           <AppInput
             v-if="!usarRecuperacion"
@@ -89,12 +90,14 @@
         </p>
       </form>
 
-      <p class="login__copy">© Universidad Politécnica de Texcoco</p>
+      <p class="login__copy">© {{ organizacion.nombre }}</p>
     </section>
   </div>
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
@@ -200,7 +203,7 @@ function celdaPatron(n) {
     display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; transform: rotate(-12deg);
 }
 .login__patron span { border-radius: 10px; background: rgba(255, 255, 255, 0.35); }
-.login__patron-celda--rojo { background: #C8102E !important; }
+.login__patron-celda--rojo { background: var(--c-brand-accent) !important; }
 .login__patron-celda--lima { background: #9CCB4C !important; }
 .login__patron-celda--verde { background: #34B36A !important; }
 

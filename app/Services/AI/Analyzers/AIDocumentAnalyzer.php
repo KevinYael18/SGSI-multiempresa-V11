@@ -38,6 +38,7 @@ final class AIDocumentAnalyzer
         private readonly AIResultValidator $validar,
         private readonly AIDocumentTextExtractor $extractor,
         private readonly AIPromptGuard $guardia,
+        private readonly \App\Services\AI\AIOrganizationContext $organizacion,
     ) {
     }
 
@@ -61,7 +62,7 @@ final class AIDocumentAnalyzer
             . "<documento>\n" . mb_substr($texto, 0, self::MAX_CARACTERES_ANALISIS) . "\n</documento>"
             . ($recortado ? "\n(El documento se recortó por su extensión; analiza solo lo incluido.)" : '');
 
-        $tarea = 'Revisa este documento del SGSI de una universidad. Resúmelo, identifica su tipo, posibles inconsistencias internas, '
+        $tarea = 'Revisa este documento del SGSI de ' . $this->organizacion->descriptorBreve() . '. Resúmelo, identifica su tipo, posibles inconsistencias internas, '
             . 'información que aparentemente falta para un documento de su tipo bajo ISO/IEC 27001:2022 (p. ej. alcance, responsables, revisión, '
             . 'aprobación, vigencia), mejoras recomendadas y hasta 5 controles reales del Anexo A con los que se relaciona. '
             . 'Indica si parece necesitar actualización y por qué (fechas, referencias obsoletas, vigencia). '

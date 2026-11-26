@@ -5,6 +5,7 @@ import router from './router';
 import './assets/styles/base.css';
 
 import { useAuthStore } from './stores/auth';
+import { useOrganizacionStore } from './stores/organizacion';
 import { iniciarPwa } from './pwa/servicio';
 
 const app = createApp(App).use(createPinia()).use(router);
@@ -17,6 +18,17 @@ window.addEventListener('sgsi:cuenta-suspendida', (evento) => {
     sessionStorage.setItem('sgsi_aviso_login', evento.detail || 'Tu cuenta está suspendida.');
     if (router.currentRoute.value.name !== 'login') router.replace({ name: 'login' });
 });
+
+// Un módulo se desactivó mientras se navegaba: se refresca el contexto (menú y rutas).
+window.addEventListener('sgsi:modulo-desactivado', () => {
+    const organizacion = useOrganizacionStore();
+    organizacion.cargarContexto().catch(() => {});
+    if (router.currentRoute.value.meta?.modulo) router.replace({ name: 'dashboard' });
+});
+
+// Identidad de la organización (nombre, logo, tema) antes de montar: no bloquea;
+// si falla, se ve la identidad inicial de tokens.css.
+useOrganizacionStore().cargarPublica();
 
 app.mount('#app');
 

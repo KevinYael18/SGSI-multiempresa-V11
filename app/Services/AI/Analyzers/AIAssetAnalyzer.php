@@ -34,6 +34,7 @@ final class AIAssetAnalyzer
         private readonly SGSIIntelligenceService $asistente,
         private readonly AIResultValidator $validar,
         private readonly CriticidadActivoCalculator $criticidad,
+        private readonly \App\Services\AI\AIOrganizationContext $organizacion,
     ) {
     }
 
@@ -57,7 +58,7 @@ final class AIAssetAnalyzer
             . "Catálogo de amenazas del sistema para este tipo: {$catalogo['amenazas']}\n"
             . "Catálogo de vulnerabilidades del sistema para este tipo: {$catalogo['vulnerabilidades']}";
 
-        $tarea = 'Analiza este activo de información de una universidad según ISO/IEC 27001:2022 (A.5.9 inventario, A.5.12 clasificación). '
+        $tarea = 'Analiza este activo de información de ' . $this->organizacion->descriptorBreve() . ' según ISO/IEC 27001:2022 (A.5.9 inventario, A.5.12 clasificación). '
             . 'Sugiere su valoración de confidencialidad, integridad y disponibilidad en la escala del sistema (enteros 1-5) y su nivel de clasificación '
             . '(publica, interna, confidencial o restringida). Para los riesgos asociados usa preferentemente amenazas y vulnerabilidades del catálogo del sistema '
             . '(escribe su nombre exacto). Indica medidas de protección concretas, hasta 5 controles reales del Anexo A, vulnerabilidades posibles '

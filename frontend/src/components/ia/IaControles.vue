@@ -6,7 +6,7 @@
         <AppBadge tono="signal">{{ c.codigo }}</AppBadge>
         <div>
           <strong>{{ c.nombre }}</strong>
-          <span v-if="c.estado_implementacion" class="ia-controles__estado">Estado en GSI UPTex: {{ c.estado_implementacion.replace('_', ' ') }}</span>
+          <span v-if="c.estado_implementacion" class="ia-controles__estado">Estado en {{ organizacion.nombreCorto }}: {{ c.estado_implementacion.replace('_', ' ') }}</span>
           <p v-if="c.justificacion">{{ c.justificacion }}</p>
         </div>
       </li>
@@ -18,6 +18,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import AppIcon from '../ui/AppIcon.vue';
 import AppBadge from '../ui/AppBadge.vue';
 

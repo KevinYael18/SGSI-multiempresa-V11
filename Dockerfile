@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ============================================================================
-# SGSI UPTex — Contenedor 1: Apache 2.4 + PHP 8.4 + Laravel 12 + Vue (compilado)
+# SGSI UPTex — Contenedor 1: Apache 2.4 + PHP 8.5 + Laravel 12 + Vue (compilado)
 # Arquitectura de 2 contenedores (ver docs/02-Decision-Arquitectura-2-Contenedores.md)
 # ============================================================================
 
@@ -29,11 +29,14 @@ WORKDIR /build
 RUN composer create-project laravel/laravel:^12.0 . --no-interaction --no-scripts --prefer-dist --no-install
 
 # 2) Dependencias exactas del proyecto (composer.json + composer.lock del repo).
-#    --ignore-platform-reqs: la imagen `composer:2` no trae ext-gd ni otras
-#    extensiones que SÍ se instalan en la imagen final (etapa `app`,
-#    php:8.4-apache); sin el flag, Composer validaría contra el PHP equivocado.
+#    --ignore-platform-req=ext-*: la imagen `composer:2` no trae ext-gd ni otras
+#    extensiones que SÍ se instalan en la imagen final (etapa `app`). Antes se
+#    usaba --ignore-platform-reqs, que también ignoraba la VERSIÓN de PHP y
+#    ocultaba que composer.lock exige PHP ≥ 8.4.1. Ahora la versión se valida
+#    aquí (composer:2 = PHP 8.5) y las extensiones, en la etapa final con
+#    `composer check-platform-reqs` contra el PHP real.
 COPY composer.json composer.lock ./
-RUN composer install --no-interaction --no-scripts --prefer-dist --optimize-autoloader --ignore-platform-reqs
+RUN composer install --no-interaction --no-scripts --prefer-dist --optimize-autoloader --ignore-platform-req='ext-*'
 
 # 3) Scaffolding de Sanctum en modo API (genera routes/api.php + publica config).
 #    install:api ejecuta internamente `composer require laravel/sanctum:^4.0`
@@ -42,7 +45,7 @@ RUN composer install --no-interaction --no-scripts --prefer-dist --optimize-auto
 #    quedar exactamente en las versiones bloqueadas.
 RUN COMPOSER_IGNORE_PLATFORM_REQS=1 php artisan install:api --no-interaction --without-migration-prompt
 COPY composer.json composer.lock ./
-RUN composer install --no-interaction --no-scripts --prefer-dist --optimize-autoloader --ignore-platform-reqs
+RUN composer install --no-interaction --no-scripts --prefer-dist --optimize-autoloader --ignore-platform-req='ext-*'
 # install:api genera el archivo de personal_access_tokens con la fecha/hora
 # EXACTA del momento del build en el nombre — eso significa que cada
 # reconstrucción produce un nombre distinto, y Laravel cree que es una
@@ -146,21 +149,26 @@ RUN php /tmp/configurar-correo.php /build && rm -f /tmp/configurar-correo.php
 #    despliegues concurrentes).
 RUN composer dump-autoload --optimize --no-interaction
 
-# ---- Etapa 3: imagen final Apache + PHP 8.4 ----
-FROM php:8.4-apache AS app
+# ---- Etapa 3: imagen final Apache + PHP 8.5 ----
+# PHP 8.5: soporte de seguridad hasta el 31-12-2029 y compatible con Laravel 12
+# y con todo composer.lock (ver docs/plataforma/actualizacion-php.md). No se usa
+# 8.6.0 todavía: versión .0 recién publicada y sin soporte declarado de dependencias.
+FROM php:8.5-apache AS app
 
 LABEL org.opencontainers.image.title="SGSI UPTex" \
-      org.opencontainers.image.description="Backend Laravel 12 + Frontend Vue 3 compilado, Apache+PHP en un solo contenedor" \
+      org.opencontainers.image.description="Backend Laravel 12 + Frontend Vue 3 compilado, Apache+PHP 8.5 en un solo contenedor" \
       org.opencontainers.image.vendor="Universidad Politecnica de Texcoco"
 
 # --- Extensiones PHP necesarias para Laravel 12 + MySQL 8 + PDF + QR ---
+# OPcache ya viene integrado en el binario desde PHP 8.5 (no se instala aparte);
+# su configuración está en docker/php/php.ini.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         libzip-dev unzip git curl libpng-dev libjpeg62-turbo-dev libfreetype6-dev libwebp-dev \
         libonig-dev libxml2-dev libicu-dev supervisor cron gosu \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" \
-        pdo_mysql mysqli zip gd bcmath opcache exif intl \
+        pdo_mysql mysqli zip gd bcmath exif intl \
     && a2enmod rewrite headers ssl \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
@@ -184,6 +192,10 @@ WORKDIR /var/www/html
 # --- Código de la aplicación (esqueleto Laravel + nuestro dominio fusionado,
 #     con vendor/ ya resuelto desde la etapa Composer) ---
 COPY --from=composer-build /build ./
+# Verificación real de plataforma: versión de PHP y extensiones de TODO
+# composer.lock contra el PHP de esta imagen. Si falta algo, el build falla aquí
+# (antes, --ignore-platform-reqs lo habría ocultado hasta un error en producción).
+RUN composer check-platform-reqs --lock --no-interaction
 # El build de Vite (index.html + assets/) se copia a la RAÍZ de public/,
 # junto al index.php de Laravel — Apache sirve index.html/assets/* como
 # archivos estáticos reales (mod_rewrite los deja pasar, ver

@@ -61,6 +61,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { computed, ref } from 'vue';
 import perfilApi from '../../api/perfil';
 import { useToastStore } from '../../stores/toast';
@@ -166,7 +168,7 @@ function confirmar() {
 
 function descargarCodigos() {
     const contenido = [
-        'SGSI UPTex — Códigos de recuperación (verificación en dos pasos)',
+        `${organizacion.nombreCorto} — Códigos de recuperación (verificación en dos pasos)`,
         'Cada código sirve una sola vez. Guárdalos en un lugar seguro.',
         '',
         ...codigos.value,

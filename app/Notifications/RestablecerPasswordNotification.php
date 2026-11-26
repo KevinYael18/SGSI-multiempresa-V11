@@ -48,9 +48,10 @@ class RestablecerPasswordNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $minutos = (int) config('auth.passwords.' . config('auth.defaults.passwords', 'users') . '.expire', 60);
+        $marca = app(\App\Services\Marca\MarcaService::class)->paraCorreo();
 
         return (new MailMessage())
-            ->subject('Restablece tu contraseña · SGSI UPTex')
+            ->subject('Restablece tu contraseña · ' . $marca['nombre_corto'])
             ->view(
                 [
                     'html' => 'emails.restablecer-password',
@@ -62,8 +63,8 @@ class RestablecerPasswordNotification extends Notification
                     'url' => $this->urlRestablecimiento($notifiable),
                     'vigencia' => self::describirVigencia($minutos),
                     'solicitadoEn' => now()->locale('es')->translatedFormat('j \d\e F \d\e Y, H:i') . ' h',
-                    'institucion' => (string) config('sgsi.correo.institucion', 'Universidad Politécnica de Texcoco'),
-                    'sitioWeb' => (string) config('sgsi.correo.sitio_web', ''),
+                    'institucion' => (string) $marca['nombre'],
+                    'sitioWeb' => (string) ($marca['sitio_web'] ?? ''),
                 ]
             );
     }

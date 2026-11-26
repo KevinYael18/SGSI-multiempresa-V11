@@ -4,16 +4,19 @@
     <div class="auth-marco__tarjeta">
       <span class="auth-marco__franja" aria-hidden="true" />
       <div class="auth-marco__logo-placa">
-        <img src="../../assets/logo-uptex-completo.png" alt="Universidad Politécnica de Texcoco" width="720" height="462" />
+        <img v-if="organizacion.logo('principal')" :src="organizacion.logo('principal')" :alt="organizacion.nombre" />
+        <img v-else src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" width="720" height="462" />
       </div>
       <span v-if="icono" class="auth-marco__icono"><AppIcon :name="icono" :size="22" /></span>
       <slot />
     </div>
-    <p class="auth-marco__copy">SGSI UPTex · Universidad Politécnica de Texcoco</p>
+    <p class="auth-marco__copy">{{ organizacion.nombreCorto }} · {{ organizacion.nombre }}</p>
   </div>
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import AppIcon from '../ui/AppIcon.vue';
 
 // Marco visual compartido por las pantallas públicas de recuperación de contraseña.

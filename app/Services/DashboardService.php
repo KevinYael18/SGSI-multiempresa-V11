@@ -44,7 +44,7 @@ class DashboardService
                 'riesgos_sin_tratamiento' => Riesgo::query()->whereNull('tipo_tratamiento')->count(),
                 'incidentes_abiertos' => Incidente::query()->whereNotIn('estado', ['cerrado'])->count(),
                 'auditorias_en_curso' => Auditoria::query()->whereNull('fecha_fin')->orWhere('fecha_fin', '>=', now())->count(),
-                'documentos_proximos_a_vencer' => $this->documentos->proximosAExpirar(30)->count(),
+                'documentos_proximos_a_vencer' => $this->documentos->proximosAExpirar(\App\Support\ParametrosSistema::entero('dias_alerta_documentos_por_vencer'))->count(),
                 'activos_totales' => Activo::query()->count(),
                 // ---- Seguridad (todos calculados sobre registros reales) ----
                 'incidentes_sin_resolver' => Incidente::query()->whereIn('estado', ['abierto', 'en_analisis', 'contenido'])->count(),

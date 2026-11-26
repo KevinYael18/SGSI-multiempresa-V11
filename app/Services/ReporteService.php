@@ -85,6 +85,17 @@ class ReporteService
      */
     private function renderizarPdf(string $vista, array $datos, ?Usuario $usuario, array $meta): string
     {
+        // Identidad de la organización (MarcaService es la única fuente). Se
+        // carga en config('sgsi.reportes.*'), que es lo que ya leen todas las
+        // plantillas de reportes: sin marca propia los valores no cambian.
+        $marca = app(\App\Services\Marca\MarcaService::class)->paraDocumentos();
+        config([
+            'sgsi.reportes.colores' => $marca['colores'],
+            'sgsi.reportes.institucion' => $marca['institucion'],
+            'sgsi.reportes.sistema' => $marca['sistema'],
+            'sgsi.reportes.zona_horaria' => $marca['zona_horaria'],
+        ]);
+
         $documento = [
             'titulo' => $meta['titulo'],
             'codigo' => $meta['codigo'],
@@ -96,7 +107,8 @@ class ReporteService
                 'nombre' => $usuario?->nombre ?? 'Sistema',
                 'rol' => $usuario?->rol?->nombre ?? '—',
             ],
-            'logo' => $this->logoDataUri(),
+            'logo' => $this->logoDataUri($marca['logo']),
+            'marca' => $marca,
         ];
 
         $pdf = Pdf::setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isFontSubsettingEnabled' => true, 'defaultFont' => 'DejaVu Sans'])
@@ -132,17 +144,16 @@ class ReporteService
     }
 
     /** El logo va embebido (data URI): dompdf nunca hace peticiones a internet. */
-    private function logoDataUri(): string
+    private function logoDataUri(string $ruta): string
     {
-        static $cache = null;
-        if ($cache !== null) {
-            return $cache;
+        static $cache = [];
+        if (isset($cache[$ruta])) {
+            return $cache[$ruta];
         }
-        $ruta = (string) config('sgsi.reportes.logo');
         $contenido = is_readable($ruta) ? file_get_contents($ruta) : false;
 
         // Sin logo: un pixel transparente; el reporte se genera igual.
-        return $cache = $contenido === false
+        return $cache[$ruta] = $contenido === false
             ? 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
             : 'data:image/png;base64,' . base64_encode($contenido);
     }

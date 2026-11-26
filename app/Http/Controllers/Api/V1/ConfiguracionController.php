@@ -48,6 +48,8 @@ class ConfiguracionController extends Controller
             if ($cambios !== []) {
                 \App\Support\Bitacora::registrar('configuracion_sistema', 0, $request->user()->id, 'update', ['evento' => 'configuracion_actualizada'] + $cambios);
             }
+            \App\Support\CacheVersionado::invalidar('parametros');
+            \App\Support\CacheVersionado::invalidar('dashboard-kpis');
         });
 
         return ApiResponse::mensaje('Configuración actualizada.');

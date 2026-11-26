@@ -3,6 +3,13 @@
     <h1>Roles y permisos</h1>
     <p class="subtitulo">El rol Administrador siempre tiene acceso total y no aparece aquí — no se gestiona por permisos individuales.</p>
 
+    <form class="rol-nuevo" @submit.prevent="crear">
+      <AppInput v-model="nuevo.nombre" label="Nuevo rol" placeholder="Ej. Responsable de riesgos" maxlength="60" :error="errorNuevo" />
+      <AppInput v-model="nuevo.descripcion" label="Descripción (opcional)" maxlength="255" />
+      <AppButton type="submit" icono="mas" :cargando="creando" :disabled="!nuevo.nombre.trim()">Crear rol</AppButton>
+      <p class="rol-nuevo__nota">Nace <strong>sin permisos</strong> (mínimo privilegio): asígnale solo los que necesite y guarda.</p>
+    </form>
+
     <div v-if="cargando" class="cargando">Cargando roles…</div>
 
     <div v-else class="roles">
@@ -23,9 +30,12 @@
           </div>
         </div>
 
-        <AppButton tamano="sm" icono="check" :cargando="guardando === rol.id" @click="guardar(rol)" class="rol-tarjeta__guardar">
-          Guardar cambios de {{ rol.nombre }}
-        </AppButton>
+        <div class="rol-tarjeta__acciones">
+          <AppButton tamano="sm" icono="check" :cargando="guardando === rol.id" @click="guardar(rol)" class="rol-tarjeta__guardar">
+            Guardar cambios de {{ rol.nombre }}
+          </AppButton>
+          <AppButton v-if="!ROLES_BASE.includes(rol.nombre)" tamano="sm" variante="fantasma" icono="papelera" @click="eliminar(rol)">Eliminar</AppButton>
+        </div>
       </AppCard>
     </div>
   </div>
@@ -37,6 +47,13 @@ import rolesApi from '../../api/roles';
 import { useToastStore } from '../../stores/toast';
 import AppCard from '../../components/ui/AppCard.vue';
 import AppButton from '../../components/ui/AppButton.vue';
+import AppInput from '../../components/ui/AppInput.vue';
+
+// Roles del sistema (los usan reglas del backend): no se eliminan.
+const ROLES_BASE = ['Administrador', 'Auditor', 'Consulta', 'Director', 'Responsable de Activo', 'Responsable SGSI'];
+const nuevo = reactive({ nombre: '', descripcion: '' });
+const creando = ref(false);
+const errorNuevo = ref('');
 
 const toast = useToastStore();
 const cargando = ref(true);
@@ -97,10 +114,39 @@ async function guardar(rol) {
     }
 }
 
+async function crear() {
+    creando.value = true;
+    errorNuevo.value = '';
+    try {
+        await rolesApi.crear({ nombre: nuevo.nombre.trim(), descripcion: nuevo.descripcion.trim() || null, permisos: [] });
+        toast.exito(`Rol «${nuevo.nombre.trim()}» creado. Asígnale sus permisos.`);
+        Object.assign(nuevo, { nombre: '', descripcion: '' });
+        await cargarTodo();
+    } catch (e) {
+        errorNuevo.value = e.details?.nombre?.[0] ?? e.message;
+    } finally {
+        creando.value = false;
+    }
+}
+
+async function eliminar(rol) {
+    if (!window.confirm(`¿Eliminar el rol «${rol.nombre}»? Solo es posible si no tiene usuarios asignados.`)) return;
+    try {
+        await rolesApi.eliminar(rol.id);
+        toast.exito('Rol eliminado.');
+        await cargarTodo();
+    } catch (e) {
+        toast.error(e.message);
+    }
+}
+
 onMounted(cargarTodo);
 </script>
 
 <style scoped>
+.rol-nuevo { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) auto; gap: var(--space-3); align-items: end; margin-bottom: var(--space-5); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.rol-nuevo__nota { grid-column: 1 / -1; margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.rol-tarjeta__acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; }
 .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: var(--space-5); align-items: start; }
 .rol-tarjeta__descripcion { color: var(--text-muted); font-size: var(--text-sm); margin: 0 0 var(--space-4); }
 .modulo { padding: var(--space-3) 0; border-top: 1px solid var(--border); }

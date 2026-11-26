@@ -24,7 +24,9 @@ class UsuarioRepository extends BaseRepository implements UsuarioRepositoryInter
         $usuario->increment('intentos_fallidos');
 
         if ($usuario->intentos_fallidos >= 5) {
-            $usuario->forceFill(['bloqueado_hasta' => now()->addMinutes(15)])->save();
+            // Minutos configurables (Configuración → parámetros), nunca menos de 15.
+            $minutos = \App\Support\ParametrosSistema::entero('dias_bloqueo_login_fallido');
+            $usuario->forceFill(['bloqueado_hasta' => now()->addMinutes($minutos)])->save();
         }
     }
 

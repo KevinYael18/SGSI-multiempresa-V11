@@ -9,7 +9,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use ZipArchive;
 
 /**
- * Extrae texto plano de los formatos que maneja GSI UPTex, sin dependencias
+ * Extrae texto plano de los formatos que maneja la plataforma, sin dependencias
  * nuevas: .txt/.md/.csv directo, .docx con ZipArchive, Excel con
  * PhpSpreadsheet (ya instalado) y PDF a través de GeminiService (misma
  * conexión central; el PDF no sale a ningún otro servicio).

@@ -3,12 +3,19 @@
     $c = config('sgsi.reportes.colores');
     $clasificacion = config('sgsi.reportes.clasificaciones.' . $documento['clasificacion']);
     $esConfidencial = $documento['clasificacion'] === 'confidencial';
+    // Identidad de la organización (MarcaService::paraDocumentos). Valores por
+    // defecto = identidad inicial, por si una vista se renderiza sin ella.
+    $marca = $documento['marca'] ?? [];
+    $nombreCorto = $marca['nombre_corto'] ?? 'SGSI UPTex';
+    $tercerColor = $marca['acento'] ?? $c['rojo'];
+    $agua = $marca['marca_agua'] ?? ['activa' => true, 'opacidad' => 0.05, 'tamano' => 55];
+    $aguaAncho = (int) round(360 * ((int) $agua['tamano']) / 55);
 @endphp
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <title>{{ $documento['titulo'] }} — SGSI UPTex</title>
+    <title>{{ $documento['titulo'] }} — {{ $nombreCorto }}</title>
     <style>
         @page { margin: 118px 42px 74px 42px; }
         body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5px; color: {{ $c['tinta'] }}; line-height: 1.4; }
@@ -37,8 +44,8 @@
         .pie .aviso { margin-top: 3px; font-style: italic; }
 
         /* ---------- Marca de agua ---------- */
-        .marca-agua { position: fixed; top: 30%; left: 0; right: 0; text-align: center; opacity: .05; }
-        .marca-agua img { width: 360px; }
+        .marca-agua { position: fixed; top: 30%; left: 0; right: 0; text-align: center; opacity: {{ (float) $agua['opacidad'] }}; }
+        .marca-agua img { width: {{ $aguaAncho }}px; }
         .marca-confidencial { position: fixed; top: 44%; left: 0; right: 0; text-align: center; font-size: 66px; font-weight: bold; color: {{ $c['rojo'] }}; opacity: .07; transform: rotate(-28deg); letter-spacing: 8px; }
 
         /* ---------- Bloque de control del documento ---------- */
@@ -82,7 +89,9 @@
     </style>
 </head>
 <body>
-    <div class="marca-agua"><img src="{{ $documento['logo'] }}" alt=""></div>
+    @if($agua['activa'] ?? true)
+        <div class="marca-agua"><img src="{{ $documento['logo'] }}" alt=""></div>
+    @endif
     @if($esConfidencial)
         <div class="marca-confidencial">CONFIDENCIAL</div>
     @endif
@@ -90,13 +99,13 @@
     <div class="encabezado">
         <table>
             <tr>
-                <td class="logo"><img src="{{ $documento['logo'] }}" alt="UPTex"></td>
+                <td class="logo"><img src="{{ $documento['logo'] }}" alt="{{ $marca['institucion'] ?? config('sgsi.reportes.institucion') }}"></td>
                 <td class="institucion">
                     <div class="nombre">{{ config('sgsi.reportes.institucion') }}</div>
                     <div class="sistema">{{ config('sgsi.reportes.sistema') }}</div>
                     <div class="reporte">{{ $documento['titulo'] }}</div>
                 </td>
-                <td class="franja"><span class="franja-barra" style="background: {{ $c['primario'] }}"></span><span class="franja-barra" style="background: {{ $c['lima'] }}"></span><span class="franja-barra" style="background: {{ $c['rojo'] }}"></span></td>
+                <td class="franja"><span class="franja-barra" style="background: {{ $c['primario'] }}"></span><span class="franja-barra" style="background: {{ $c['lima'] }}"></span><span class="franja-barra" style="background: {{ $tercerColor }}"></span></td>
             </tr>
         </table>
     </div>
@@ -104,7 +113,7 @@
         <table><tr>
             <td style="width: 50%; background: {{ $c['primario'] }}"></td>
             <td style="width: 30%; background: {{ $c['lima'] }}"></td>
-            <td style="width: 20%; background: {{ $c['rojo'] }}"></td>
+            <td style="width: 20%; background: {{ $tercerColor }}"></td>
         </tr></table>
     </div>
 
@@ -112,8 +121,9 @@
         <table>
             <tr>
                 <td>
-                    <strong>SGSI UPTex</strong> · Documento generado automáticamente — {{ config('sgsi.reportes.norma') }} · {{ $documento['codigo'] }} v{{ $documento['version'] }}
-                    <div class="aviso">Información {{ $esConfidencial ? 'confidencial' : 'de uso interno' }} de la UPTex. Prohibida su distribución o reproducción sin autorización del responsable del SGSI.</div>
+                    <strong>{{ $nombreCorto }}</strong> · Documento generado automáticamente — {{ config('sgsi.reportes.norma') }} · {{ $documento['codigo'] }} v{{ $documento['version'] }}
+                    @if(!empty($marca['contacto']))<br>{{ $marca['contacto'] }}@endif
+                    <div class="aviso">{{ $marca['pie'] ?? null ?: 'Información ' . ($esConfidencial ? 'confidencial' : 'de uso interno') . ' de ' . ($marca['institucion'] ?? 'la UPTex') . '. Prohibida su distribución o reproducción sin autorización del responsable del SGSI.' }}</div>
                 </td>
                 {{-- "Página X de Y" lo dibuja ReporteService al terminar de paginar. --}}
                 <td class="pagina"></td>
@@ -134,7 +144,7 @@
         </tr>
         <tr>
             <th>Generado</th>
-            <td>{{ $documento['generado_el']->format('d/m/Y H:i') }} h (hora del centro de México)</td>
+            <td>{{ $documento['generado_el']->format(($marca['formato_fecha'] ?? 'd/m/Y') . ' H:i') }} h ({{ ($marca['zona_horaria'] ?? 'America/Mexico_City') === 'America/Mexico_City' ? 'hora del centro de México' : 'zona horaria ' . $marca['zona_horaria'] }})</td>
             <th>Clasificación</th>
             <td><span class="clasificacion" style="background: {{ $clasificacion['color'] }}">{{ $clasificacion['etiqueta'] }}</span></td>
         </tr>

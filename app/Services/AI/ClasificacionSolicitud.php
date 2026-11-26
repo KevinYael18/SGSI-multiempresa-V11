@@ -7,7 +7,7 @@ namespace App\Services\AI;
 final class ClasificacionSolicitud
 {
     /**
-     * @param list<string> $modulos módulos de GSI UPTex a los que alude la solicitud
+     * @param list<string> $modulos módulos de la plataforma a los que alude la solicitud
      *                              (activos, riesgos, incidentes, auditorias, documentos, cumplimiento, dashboard)
      */
     public function __construct(

@@ -21,7 +21,7 @@ final class AIUsageTracker
 
         if ($this->tokensHoy(null) >= (int) $limites['tokens_diarios_global']) {
             Log::warning('IA: se alcanzó el presupuesto diario GLOBAL de tokens.');
-            throw new IaLimiteConsumoException('SGSI Intelligence Assistant alcanzó su límite diario de uso institucional. Intente de nuevo mañana.');
+            throw new IaLimiteConsumoException('SGSI Intelligence Assistant alcanzó el límite diario de uso de la organización. Intente de nuevo mañana.');
         }
 
         if ($usuarioId !== null && $this->tokensHoy($usuarioId) >= (int) $limites['tokens_diarios_usuario']) {

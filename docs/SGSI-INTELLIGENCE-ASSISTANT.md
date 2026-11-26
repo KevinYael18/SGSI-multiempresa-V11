@@ -1,6 +1,6 @@
 # SGSI Intelligence Assistant
 
-Asistente inteligente especializado de GSI UPTex. Apoya la gestión de seguridad de la información, la asesoría sobre ISO/IEC 27001:2022 y el análisis de los registros de la plataforma. **No es un chatbot de propósito general**: su dominio está restringido en el backend.
+Asistente inteligente especializado del SGSI de la organización configurada (identidad, tipo, sector, estructura y módulos activos: ver [docs/plataforma/asistente-ia-contextual.md](plataforma/asistente-ia-contextual.md)). Apoya la gestión de seguridad de la información, la asesoría sobre ISO/IEC 27001:2022 y el análisis de los registros de la plataforma. **No es un chatbot de propósito general**: su dominio está restringido en el backend.
 
 - **Nombre visible:** SGSI Intelligence Assistant.
 - **Proveedor interno:** Google Gemini. El nombre del proveedor solo aparece en la configuración administrativa.

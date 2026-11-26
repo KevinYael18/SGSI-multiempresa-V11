@@ -88,6 +88,7 @@ class BitacoraController extends Controller
             ], null, "A{$fila}");
         }
 
+        \App\Support\Marca\MarcaExcel::aplicar($hoja, 'Bitácora del sistema');
         $writer = new Xlsx($hoja);
         $rutaTemporal = tempnam(sys_get_temp_dir(), 'sgsi_xlsx_');
         $writer->save($rutaTemporal);

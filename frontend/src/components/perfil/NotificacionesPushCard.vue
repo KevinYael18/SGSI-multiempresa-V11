@@ -1,5 +1,5 @@
 <template>
-  <AppCard titulo="Notificaciones en este dispositivo" subtitulo="Avisos aunque SGSI UPTex esté cerrado" icono="campana" class="aparecer push">
+  <AppCard titulo="Notificaciones en este dispositivo" :subtitulo="`Avisos aunque ${organizacion.nombreCorto} esté cerrado`" icono="campana" class="aparecer push">
     <p v-if="cargando" class="push__estado">Comprobando…</p>
 
     <template v-else>
@@ -20,6 +20,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { computed, onMounted, ref } from 'vue';
 import { activarPush, desactivarPush, estadoPush } from '../../pwa/push';
 import { esIOS, esStandalone } from '../../pwa/entorno';

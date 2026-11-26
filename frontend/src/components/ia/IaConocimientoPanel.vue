@@ -53,6 +53,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { onMounted, reactive, ref } from 'vue';
 import iaApi from '../../api/ia';
 import { useToastStore } from '../../stores/toast';
@@ -69,7 +71,7 @@ const CATEGORIAS = [
     { value: 'politica', label: 'Política de seguridad' },
     { value: 'procedimiento', label: 'Procedimiento del SGSI' },
     { value: 'institucional', label: 'Documentación institucional' },
-    { value: 'tecnica', label: 'Documentación técnica de GSI UPTex' },
+    { value: 'tecnica', label: `Documentación técnica de ${organizacion.nombreCorto}` },
     { value: 'normativa', label: 'Material normativo autorizado' },
 ];
 

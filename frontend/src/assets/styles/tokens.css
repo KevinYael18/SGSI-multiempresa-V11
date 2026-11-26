@@ -40,6 +40,11 @@
 
     --c-risk: #C8102E;
     --c-risk-strong: #A30D25;
+    /* Acento de MARCA (decorativo: franjas, detalles). Es distinto de --c-risk,
+       que es SEMÁNTICO (peligro) y no cambia con la identidad de la organización. */
+    --c-brand-accent: #C8102E;
+    /* Primario para elementos que SIEMPRE van sobre blanco (igual en ambos temas). */
+    --c-primary-on-light: #0A7A3D;
     --c-risk-solid: #C8102E;      /* fondo de botones de peligro */
     --c-risk-soft: #FCEBED;
 
@@ -153,6 +158,7 @@
 
     --c-risk: #F06373;
     --c-risk-strong: #F4808D;
+    --c-brand-accent: #F06373;
     --c-risk-solid: #C93545;
     --c-risk-soft: #34181C;
 
@@ -199,3 +205,33 @@
     --shadow-lg: 0 24px 56px -12px rgba(0, 0, 0, 0.7);
     --shadow-brand: 0 8px 22px -10px rgba(52, 179, 106, 0.55);
 }
+
+/* ---------------------------------------------------------------------
+ * Alias de la plataforma configurable (--sgsi-*). No duplican valores:
+ * apuntan a los tokens anteriores, que son los que redefine la identidad
+ * de cada organización (/api/v1/organizacion/tema.css). Úsense en
+ * componentes nuevos; las vistas existentes siguen con --c-*.
+ * Estados (success/warning/danger/info) NO dependen de la marca.
+ * --------------------------------------------------------------------- */
+:root {
+    --sgsi-primary: var(--c-primary);
+    --sgsi-primary-hover: var(--c-primary-strong);
+    --sgsi-primary-soft: var(--c-primary-soft);
+    --sgsi-on-primary: var(--on-primary);
+    --sgsi-secondary: var(--c-lime);
+    --sgsi-accent: var(--c-brand-accent);
+    --sgsi-background: var(--bg);
+    --sgsi-surface: var(--surface);
+    --sgsi-text: var(--text);
+    --sgsi-text-muted: var(--text-muted);
+    --sgsi-border: var(--border);
+    --sgsi-focus: var(--focus-ring);
+    --sgsi-success: var(--c-success);
+    --sgsi-warning: var(--c-amber);
+    --sgsi-danger: var(--c-risk);
+    --sgsi-info: #1D4ED8;
+}
+[data-theme='dark'] {
+    --sgsi-info: #7FA6F5;
+}
+

@@ -1,7 +1,7 @@
 <template>
   <IaPanel
     titulo="Resumen ejecutivo del SGSI"
-    aviso="Las cifras provienen directamente de GSI UPTex; la IA redacta el resumen y las prioridades con los módulos que tu rol puede ver."
+    :aviso="`Las cifras provienen directamente de ${organizacion.nombreCorto}; la IA redacta el resumen y las prioridades con los módulos que tu rol puede ver.`"
     :cargando="cargando"
     texto-cargando="Analizando el estado del SGSI…"
     :error="error"
@@ -55,6 +55,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { computed, ref } from 'vue';
 import iaApi from '../../api/ia';
 import AppButton from '../ui/AppButton.vue';

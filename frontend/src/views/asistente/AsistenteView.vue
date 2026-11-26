@@ -58,7 +58,7 @@
           <div v-if="!mensajes.length && !enviando" class="asis__bienvenida">
             <span class="asis__bienvenida-icono"><AppIcon name="asistente" :size="34" grosor="1.7" /></span>
             <h2>¿En qué puedo ayudarte con la seguridad de la información?</h2>
-            <p>Respondo sobre ISO/IEC 27001:2022, ciberseguridad, riesgos, incidentes, auditorías, activos y el uso de GSI UPTex, con los datos que tu rol puede consultar. No atiendo temas ajenos al SGSI.</p>
+            <p>Respondo sobre ISO/IEC 27001:2022, ciberseguridad, riesgos, incidentes, auditorías, activos y el uso de {{ organizacion.nombreCorto }}, con los datos que tu rol puede consultar. No atiendo temas ajenos al SGSI.</p>
             <div class="asis__sugerencias">
               <button v-for="s in sugerencias" :key="s" type="button" class="asis__sugerencia" @click="enviar(s)">
                 <AppIcon name="chispa" :size="15" />{{ s }}
@@ -105,7 +105,7 @@
             rows="1"
             :maxlength="maxCaracteres"
             :disabled="enviando || (estado && !estado.disponible)"
-            placeholder="Pregunta sobre ISO 27001, riesgos, incidentes, auditorías o GSI UPTex…"
+            :placeholder="`Pregunta sobre ISO 27001, riesgos, incidentes, auditorías o ${organizacion.nombreCorto}…`"
             @keydown.enter.exact.prevent="enviar()"
             @input="ajustarAltura"
           />
@@ -134,6 +134,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import iaApi from '../../api/ia';
@@ -181,7 +183,7 @@ const sugerencias = computed(() => {
     if (m.includes('incidentes')) lista.push('¿Qué incidentes siguen abiertos y cómo los priorizo?');
     if (m.includes('auditorias')) lista.push('¿Qué no conformidades siguen abiertas y qué acciones correctivas sugieres?');
     lista.push('¿Qué controles del Anexo A ayudan a proteger los respaldos de información?');
-    lista.push('¿Cómo registro un incidente de seguridad en GSI UPTex?');
+    lista.push(`¿Cómo registro un incidente de seguridad en ${organizacion.nombreCorto}?`);
     return lista.slice(0, 5);
 });
 

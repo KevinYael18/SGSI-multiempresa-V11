@@ -72,6 +72,9 @@ class ExportacionInventarioService
 
     public function contenido(Spreadsheet $libro): string
     {
+        // Identidad de la organización; la estructura (fila 1 = encabezados) no cambia,
+        // así la plantilla sigue siendo importable.
+        \App\Support\Marca\MarcaExcel::aplicar($libro, 'Inventario TI — ' . $libro->getSheet(0)->getTitle());
         $ruta = tempnam(sys_get_temp_dir(), 'sgsi_inv_');
         (new Xlsx($libro))->save($ruta);
         $contenido = (string) file_get_contents($ruta);

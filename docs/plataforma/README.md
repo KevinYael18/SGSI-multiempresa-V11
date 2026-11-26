@@ -1,0 +1,20 @@
+# SGSI — Plataforma configurable
+
+Evolución del SGSI UPTex hacia una plataforma que cualquier organización puede adaptar (identidad, marca, estructura, módulos y preferencias) sin tocar el código, conservando todas las funciones y datos existentes.
+
+| Documento | Contenido |
+|-----------|-----------|
+| [arquitectura-configurable.md](arquitectura-configurable.md) | Arquitectura antes y después, modelo de datos, migración, API, seguridad, limitaciones y camino a multi-organización |
+| [marca-dinamica.md](marca-dinamica.md) | Motor de identidad visual: análisis del logo, paleta, contraste, presets, interfaz, PDF, Excel y correo. **Cómo cambiar el logo y los colores.** |
+| [modulos.md](modulos.md) | Módulos activables, dependencias, protección backend. **Cómo activar y desactivar.** |
+| [guia-configuracion-organizacion.md](guia-configuracion-organizacion.md) | Instalación, asistente inicial y 3 ejemplos (institución educativa, pequeña empresa, empresa con sucursales) |
+| [actualizacion-php.md](actualizacion-php.md) | PHP 8.4 → 8.5, matriz de compatibilidad, endurecimiento de PHP, CI |
+| [asistente-ia-contextual.md](asistente-ia-contextual.md) | SGSI Intelligence Assistant adaptado a la organización: contexto dinámico, módulos, seguridad y pruebas |
+| [auditoria-arquitectura-multiempresa.md](auditoria-arquitectura-multiempresa.md) | **Auditoría (sin implementar)** para la evolución multiempresa: inventario de 61 tablas, matriz de riesgos, arquitectura propuesta, migración de UPTex y pruebas de aislamiento |
+| [diseno-arquitectonico-multiempresa.md](diseno-arquitectonico-multiempresa.md) | **Diseño (propuesta, sin implementar)** de la plataforma multiempresa: arquitectura objetivo, modelos de organización, membresías y roles, contexto, aislamiento en 5 capas, tablas, migración de UPTex y matriz de pruebas |
+| [decisiones-arquitectonicas-multiempresa.md](decisiones-arquitectonicas-multiempresa.md) | Registro de decisiones (ADR-01 a ADR-20), incluidos los conflictos detectados |
+| [plan-implementacion-multiempresa.md](plan-implementacion-multiempresa.md) | Plan por fases (F0 a F11) con dependencias, checklists, criterios de aceptación y rollback |
+| [anomalias-preexistentes-uptex.md](anomalias-preexistentes-uptex.md) | Línea base de archivos de UPTex antes de migrar (P-2): 7 ausencias aceptadas con sus metadatos, 7 archivos con hash y 1 huérfano; reglas de detención |
+| [pruebas.md](pruebas.md) | Pruebas ejecutadas, resultados, problemas corregidos y lo que no se probó |
+
+Estado: implementado y probado en local (rama `feature/configurable-sgsi-platform`). **No desplegado** en el servidor de Azure y **sin commit**.

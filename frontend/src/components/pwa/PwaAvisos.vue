@@ -9,7 +9,7 @@
 
       <div v-if="estado.actualizacionDisponible" key="actualizacion" class="pwa-aviso" role="status">
         <span class="pwa-aviso__icono"><AppIcon name="info" :size="17" /></span>
-        <p class="pwa-aviso__texto">Hay una nueva versión de SGSI UPTex. Guarda tu trabajo antes de actualizar.</p>
+        <p class="pwa-aviso__texto">Hay una nueva versión de {{ organizacion.nombreCorto }}. Guarda tu trabajo antes de actualizar.</p>
         <div class="pwa-aviso__acciones">
           <AppButton variante="fantasma" tamano="sm" @click="posponerActualizacion">Más tarde</AppButton>
           <AppButton tamano="sm" @click="aplicarActualizacion">Actualizar</AppButton>
@@ -18,7 +18,7 @@
 
       <div v-if="auth.autenticado && estado.instalable" key="instalar" class="pwa-aviso" role="status">
         <span class="pwa-aviso__icono"><AppIcon name="descargar" :size="17" /></span>
-        <p class="pwa-aviso__texto">Instala SGSI UPTex en este dispositivo para abrirlo como una aplicación.</p>
+        <p class="pwa-aviso__texto">Instala {{ organizacion.nombreCorto }} en este dispositivo para abrirlo como una aplicación.</p>
         <div class="pwa-aviso__acciones">
           <AppButton variante="fantasma" tamano="sm" @click="descartarAvisoInstalacion()">Ahora no</AppButton>
           <AppButton tamano="sm" @click="instalar">Instalar</AppButton>
@@ -28,7 +28,7 @@
       <div v-if="auth.autenticado && estado.mostrarGuiaIOS" key="ios" class="pwa-aviso" role="status">
         <span class="pwa-aviso__icono"><AppIcon name="info" :size="17" /></span>
         <p class="pwa-aviso__texto">
-          Para instalar SGSI UPTex en tu iPhone o iPad: en Safari toca <strong>Compartir</strong>
+          Para instalar {{ organizacion.nombreCorto }} en tu iPhone o iPad: en Safari toca <strong>Compartir</strong>
           y después <strong>Agregar a inicio</strong>.
         </p>
         <button class="pwa-aviso__cerrar" type="button" aria-label="Cerrar aviso" @click="descartarAvisoInstalacion()">
@@ -40,6 +40,8 @@
 </template>
 
 <script setup>
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacion = useOrganizacionStore();
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';

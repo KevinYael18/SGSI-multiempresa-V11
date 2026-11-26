@@ -42,6 +42,7 @@ final class AIRiskAnalyzer
         private readonly MatrizRiesgoResolver $matriz,
         private readonly ProbabilidadRiesgoCalculator $probabilidad,
         private readonly ImpactoRiesgoCalculator $impacto,
+        private readonly \App\Services\AI\AIOrganizationContext $organizacion,
     ) {
     }
 
@@ -73,7 +74,7 @@ final class AIRiskAnalyzer
             . "\nMetodología del sistema (referencia): probabilidad calculada " . ($metodologia['probabilidad'] ?? 'no disponible sin vulnerabilidad')
             . ", impacto calculado {$metodologia['impacto']} (impacto = criticidad del activo; probabilidad = base por categoría de amenaza ajustada por los controles del activo).";
 
-        $tarea = 'Analiza este riesgo de seguridad de la información de una universidad según ISO/IEC 27001:2022 e ISO/IEC 27005. '
+        $tarea = 'Analiza este riesgo de seguridad de la información de ' . $this->organizacion->descriptorBreve() . ' según ISO/IEC 27001:2022 e ISO/IEC 27005. '
             . 'Usa EXCLUSIVAMENTE la escala del sistema: enteros de 1 (muy baja) a 5 (muy alta) para probabilidad e impacto. '
             . 'Parte de los valores de la metodología del sistema y explica si propones otro valor y por qué. '
             . 'NO calcules el nivel del riesgo: el sistema lo obtiene de su matriz configurada. '
