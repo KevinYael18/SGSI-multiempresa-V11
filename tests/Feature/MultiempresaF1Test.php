@@ -70,6 +70,13 @@ function mtUsuario(string $email, Rol $rol): Usuario
 
 function mtMembresia(Usuario $u, Organizacion $o, Rol $rol, EstadoMembresia $estado = EstadoMembresia::Activa): Membresia
 {
+    // F2 (MT-03B, ADR-24): el rol de una membresía debe ser de SU organización.
+    // Se usa el rol homónimo de esa organización (se crea si no existe).
+    if ((int) $rol->organizacion_id !== (int) $o->id) {
+        $rol = Rol::query()->where('organizacion_id', $o->id)->where('nombre', $rol->nombre)->first()
+            ?? tap(new Rol(['nombre' => $rol->nombre]), fn (Rol $r) => $r->forceFill(['organizacion_id' => $o->id])->save());
+    }
+
     return Membresia::query()->create(['organizacion_id' => $o->id, 'usuario_id' => $u->id, 'rol_id' => $rol->id, 'estado' => $estado]);
 }
 
