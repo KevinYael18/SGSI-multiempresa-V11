@@ -2,12 +2,13 @@
 
 > Complemento de [diseno-arquitectonico-multiempresa.md](diseno-arquitectonico-multiempresa.md). Fecha: 2026-11-25.
 > **Estados:** *Propuesta* · *Aceptada* · *Reemplazada*. **Revisión 1.1 (2026-11-25):** el responsable del proyecto **aprobó el enfoque** y resolvió P-1…P-7. Todas las decisiones pasan a **Aceptada (diseño)**: aprobadas, **todavía no implementadas**.
+> **Revisión 1.2 (2026-11-26):** decisiones del preflight de la F1 ([preflight-fase-1.md](preflight-fase-1.md)): **P-8** (ADR-24, opción A de IF-07), **P-9** (ADR-25, `RESTRICT` en `accesos_soporte`) y **P-10** (APK fuera de prioridades, en ADR-20). Se actualizan las consecuencias de ADR-02, ADR-03, ADR-05 y ADR-07. Total: ADR-01…25, todas *Aceptada (diseño)*.
 > Las decisiones iniciales del responsable del proyecto se formalizan aquí. Cuando una decisión **choca** con la arquitectura real, se documenta el conflicto y no se cambia en silencio (ver ADR-15 y ADR-16).
 
 ---
 
 ## ADR-01 · Base de datos compartida con aislamiento organizacional en capas
-- **Contexto:** Laravel 12 + MySQL 8 en un solo contenedor. Hay catálogos globales (ISO, CVE), usuarios que pertenecerán a varias organizaciones, 61 tablas, y ya existen `organizaciones`, `organizacion_marcas` y `organizacion_modulos` con `organizacion_id`.
+- **Contexto:** Laravel 12 + MySQL 8 en un solo contenedor. Hay catálogos globales (ISO, CVE), usuarios que pertenecerán a varias organizaciones, 63 tablas (conteo corregido el 2026-11-26), y ya existen `organizaciones`, `organizacion_marcas` y `organizacion_modulos` con `organizacion_id`.
 - **Problema:** cómo separar los datos de varias organizaciones en la misma instalación.
 - **Decisión:** **una base de datos compartida.** Cada tabla de datos organizacionales lleva `organizacion_id BIGINT UNSIGNED NOT NULL`. El aislamiento se garantiza con **cinco capas** (contexto en el servidor, trait de modelo *fail-closed*, restricciones de base de datos, autorización y verificación automática); no depende de una sola.
 - **Alternativas:** (B) una base de datos por organización: aislamiento físico, pero migraciones N veces, conexión dinámica en peticiones, colas y scheduler, identidad central separada y un backup por tenant. (C) esquemas separados: en MySQL un esquema **es** una base de datos, así que hereda los costos de (B).
@@ -22,13 +23,14 @@
 - **Decisión:** `usuarios` queda como **identidad global** (credenciales, 2FA, perfil). La pertenencia vive en la tabla nueva **`organizacion_membresias`** (`UNIQUE(organizacion_id, usuario_id)`), con su rol y su estado. `usuarios.rol_id` se conserva **solo como compatibilidad** durante la transición y deja de usarse para autorizar al terminar la fase 2.
 - **Alternativas:** duplicar la cuenta por organización (contraseñas y 2FA duplicados, mala experiencia); tabla pivote sin estado (no permite invitación, suspensión ni revocación).
 - **Consecuencias:** un usuario, N membresías y una organización activa por sesión. Las invitaciones no revelan si la cuenta ya existe.
-- **Estado:** Aceptada (diseño) — 2026-11-25.
+- **Etapas (revisión 1.2, ADR-24):** la tabla de membresías se crea en la F1 con la FK de rol **simple**; durante la F1, `usuarios.rol_id` sigue autorizando y se sincroniza con la membresía de la org 1 en la misma transacción. Las invitaciones se crean en la F2.
+- **Estado:** Aceptada (diseño) — 2026-11-25; etapas añadidas el 2026-11-26.
 
 ## ADR-03 · Roles pertenecientes a la organización y plantillas en código
 - **Contexto:** `roles.nombre` es único global, la autorización compara **nombres** (`'Administrador'`, `'Consulta'`) y `Gate::before` concede todo al nombre «Administrador».
 - **Decisión:** cada rol pertenece a una organización (`roles.organizacion_id NOT NULL`, `UNIQUE(organizacion_id, nombre)`). Los roles predeterminados son **plantillas definidas en código** que se copian al crear la organización, con `clave_sistema` estable (`administrador_organizacion`, `responsable_sgsi`, `auditor`, `director`, `responsable_activo`, `consulta`). Las reglas de negocio usan `clave_sistema`, nunca el nombre visible. `permisos` sigue siendo un catálogo global.
 - **Alternativas:** roles globales con alcance (más simple, pero un cambio en un rol afectaría a todas las organizaciones); `organizacion_id` *nullable* para plantillas (en MySQL, `UNIQUE` admite varios `NULL`: se duplicarían plantillas).
-- **Consecuencias:** cada organización personaliza sus roles sin afectar a otras. Los 6 roles de UPTex pasan a la organización 1 con su `clave_sistema`.
+- **Consecuencias:** cada organización personaliza sus roles sin afectar a otras. Los 6 roles de UPTex pasan a la organización 1 con su `clave_sistema`. **(Revisión 1.2)** Esto ocurre en la F2 (MT-03), que además crea `UNIQUE(organizacion_id, id)` en `roles`, requisito de MySQL para la FK compuesta de las membresías (MT-03B, ADR-24).
 - **Estado:** Aceptada (diseño) — 2026-11-25.
 
 ## ADR-04 · Operador de plataforma separado de toda organización
@@ -53,7 +55,7 @@
   9. Cada acción queda en la bitácora de la organización (`ambito = soporte`, `acceso_soporte_id`) **y** en la de plataforma (metadatos, sin datos operativos).
   10. El contexto de soporte es **distinto** del contexto de membresía: entrar en soporte termina el contexto anterior, y al salir la sesión se regenera.
 - **Alternativas:** suplantación libre (descartada: acceso oculto) o ningún soporte (descartada por la decisión P-3).
-- **Consecuencias:** tabla `accesos_soporte` con estados (diseño §30.1); middleware `ContextoSoporte`; aviso permanente en la interfaz; notificación a los administradores de la org al iniciar y al terminar.
+- **Consecuencias:** tabla `accesos_soporte` con estados (diseño §30.1), creada en la F9b por MT-13, con FK `RESTRICT` hacia `usuarios` (ADR-25); middleware `ContextoSoporte`; aviso permanente en la interfaz; notificación a los administradores de la org al iniciar y al terminar.
 - **Riesgos:** un endpoint GET con efectos secundarios no listado. Se mitiga con la prueba SOP-08, que recorre todas las rutas de la API con el contexto de soporte.
 - **Estado:** Aceptada (diseño) — 2026-11-25.
 
@@ -70,6 +72,7 @@
   - Trait `PerteneceAOrganizacion`: *global scope* por organización, asignación en `creating`, bloqueo de cambios de `organizacion_id` en `updating`, y **excepción** si se consulta sin contexto (nunca «todo»).
   - En la base de datos: FK compuestas `(organizacion_id, x_id) → padre(organizacion_id, id)` en las relaciones `RESTRICT`/`CASCADE`.
   - En las relaciones `SET NULL` (MySQL no admite `SET NULL` sobre `organizacion_id NOT NULL`): FK simple + validación de servicio + comando de integridad.
+  - **(Revisión 1.2)** Una FK compuesta solo puede crearse cuando el padre ya tiene `organizacion_id` y el índice `(organizacion_id, id)` (MySQL: ERROR 3734 y 1822, comprobados en el preflight). Mientras tanto se usa una FK simple que se convierte después (ADR-24).
 - **Estado:** Aceptada (diseño) — 2026-11-25.
 
 ## ADR-08 · Únicos por organización, analizados uno por uno
@@ -177,7 +180,8 @@
   - No se crea una segunda organización real hasta cerrar las fases fundamentales.
   - Sin cambios destructivos, despliegues, commits ni pushes sin autorización.
   - Sin dependencias nuevas sin justificación previa: el diseño **no requiere** paquetes externos de *tenancy*, se hace con Laravel nativo.
-- **Estado:** Aceptada como restricción del proyecto.
+  - **P-10 (2026-11-26):** la **APK** queda fuera de las prioridades. No se firma, mantiene, reconstruye, distribuye ni prueba. No se modifican archivos de Android, firma ni distribución móvil, salvo una dependencia directa e indispensable de la web multiempresa, que se informa antes. Las validaciones manuales se hacen en **web y PWA**.
+- **Estado:** Aceptada como restricción del proyecto (P-10 añadida el 2026-11-26).
 
 ## ADR-21 · 2FA obligatoria para operadores y administradores de organización (P-7 aprobada)
 - **Contexto:** la 2FA TOTP ya existe (`DosFactoresService`, códigos de recuperación de un solo uso). Hoy **0 de 9** usuarios de UPTex la tienen activa, entre ellos los 4 con rol Administrador (uno suspendido).
@@ -212,3 +216,30 @@
 - **Inconsistencia (I-04):** con un solo dominio, el login es neutral (ADR-17). Mostrar una «marca de plataforma» genérica cambiaría el aspecto actual del login de UPTex.
 - **Decisión:** la marca pública (login, recuperación, invitaciones sin token válido) es la **marca predeterminada de la plataforma**, que configura el operador. En la instalación actual se inicializa **con la identidad de UPTex**, así que el login no cambia. Tras autenticar, cada usuario ve la marca de su org activa. Si en el futuro la marca predeterminada fuera neutral, los usuarios de UPTex verían su marca solo después del login (aceptable y documentado).
 - **Estado:** Aceptada (diseño) — 2026-11-25.
+
+## ADR-24 · Relación membresía–rol en dos etapas (P-8: opción A de IF-07)
+- **Contexto:** el diseño 1.1 definía `organizacion_membresias.rol_id` (y `organizacion_invitaciones.rol_id`) como FK compuesta `(organizacion_id, rol_id) → roles(organizacion_id, id)`, y las colocaba en la F1. Pero `roles.organizacion_id` y su índice llegan con MT-03, en la F2. El preflight comprobó en MySQL 8.0.46 que esa FK falla sin la columna (ERROR 3734) y sin el índice (ERROR 1822).
+- **Decisión (del responsable del proyecto, 2026-11-26):**
+  - **F1 (MT-04):** `rol_id` es una FK **simple** `roles(id)` RESTRICT, `NOT NULL`. La F1 **no modifica** `roles` ni la autorización: `usuarios.rol_id` sigue autorizando y se sincroniza con la membresía de la org 1 en la misma transacción.
+  - **F2:** MT-03 da organización a los roles (`organizacion_id`, `clave_sistema`, `UNIQUE(organizacion_id, id)`, `UNIQUE(organizacion_id, nombre)`). MT-03B verifica que hay 0 membresías con un rol de otra organización y **convierte** la FK simple en compuesta.
+  - Las **invitaciones** (MT-05) pasan a la **F2** y se crean después de MT-03, directamente con la FK compuesta. La F1 no tiene flujo de invitación.
+- **Alternativas:** opción B, mover MT-03 a la F1 (descartada: adelanta a la F1 cambios de roles y del único global `roles(nombre)` que afectan a `RolController`, y mezcla el contexto con la autorización); mantener la FK compuesta en la F1 (imposible en MySQL).
+- **Consecuencias:**
+  - Durante la F1 la BD no garantiza que el rol sea de la misma organización. Riesgo aceptado: hay una sola organización real, no se crea otra hasta la F10 (ADR-20) y la F1 no asigna roles entre organizaciones.
+  - Pruebas: MEM-06 y MEM-07 en la F1; MEM-03 y MEM-08 en la F2.
+  - Criterio de bloqueo nuevo: la desincronización entre `usuarios.rol_id` y la membresía.
+- **Riesgos:** desincronización de roles durante la F1, mitigada por la escritura en la misma transacción y por el invariante verificado al cerrar la F1 y antes de MT-03B.
+- **Estado:** Aceptada (diseño) — 2026-11-26.
+
+## ADR-25 · Integridad referencial de `accesos_soporte` y baja de usuarios (P-9)
+- **Contexto:** `accesos_soporte` registra quién solicita, aprueba y revoca un acceso excepcional, y debe impedir la autoaprobación. MySQL 8 rechaza un `CHECK` sobre una columna con acción referencial `SET NULL` o `CASCADE` (ERROR 3823, comprobado). Con `RESTRICT`, el `CHECK` se crea y rechaza la autoaprobación (ERROR 3819).
+- **Decisión (del responsable del proyecto, 2026-11-26):**
+  - `solicitado_por`, `aprobado_por` y `revocado_por` → `usuarios(id)` **RESTRICT**; `organizacion_id` → `organizaciones` RESTRICT.
+  - `CHECK (aprobado_por IS NULL OR aprobado_por <> solicitado_por)` además de la validación de servicio.
+  - **Ningún `SET NULL`**: contradiría el `CHECK` y borraría la evidencia de quién autorizó.
+  - El mismo criterio (`RESTRICT`) se aplica a las demás tablas nuevas que referencian a una persona con efectos de seguridad: membresías (`usuario_id`, `*_por`), invitaciones (`creada_por`), `operadores_plataforma` y `solicitudes_recuperacion_2fa`.
+  - Las identidades **no se borran físicamente** desde la aplicación (hoy no existe un endpoint de borrado; el modelo usa borrado lógico). La baja se hace por revocación de membresía, retiro del operador o suspensión global. Los accesos vigentes del afectado se revocan (*fail-closed*). La supresión de datos personales se hará por **seudonimización** (PD-06).
+  - Procedimiento completo en el diseño §30.1.1.
+- **Alternativas:** `SET NULL` (descartada: incompatible con el `CHECK` y con la evidencia); `CASCADE` (descartada: borraría registros de auditoría); sin FK (descartada: permitiría referencias colgantes).
+- **Consecuencias:** un borrado físico manual de una identidad referenciada falla (ERROR 1451), que es el comportamiento deseado. Pruebas SOP-12, SOP-13 y SOP-14. Criterio de aceptación 14 del diseño.
+- **Estado:** Aceptada (diseño) — 2026-11-26.

@@ -4,10 +4,11 @@
 |---|---|
 | **Documento** | Especificación técnica de arquitectura multiempresa |
 | **Proyecto** | SGSI (evolución de SGSI UPTex) — Proyecto de tesis |
-| **Versión** | 1.1 · **Enfoque aprobado** por el responsable del proyecto (2026-11-25) · decisiones P-1…P-7 incorporadas · **no implementado** |
-| **Fecha** | 2026-11-25 |
+| **Versión** | 1.2 · **Enfoque aprobado** por el responsable del proyecto (2026-11-25) · decisiones P-1…P-7 (2026-11-25) y P-8…P-10 (2026-11-26) incorporadas · **no implementado** |
+| **Fecha** | 2026-11-25 · revisión 1.2: 2026-11-26 |
+| **Cambios de la 1.2** | Resultado del [preflight de la F1](preflight-fase-1.md). **P-8 (IF-07, opción A):** la relación membresía–rol es simple en la F1 y pasa a compuesta en la F2 (§11.1, §16, §19, MT-03B). Las invitaciones pasan a la F2. **P-9:** `RESTRICT` en todas las FK de `accesos_soporte` hacia `usuarios`, y procedimiento de baja de usuarios (§30.1.1). **P-10:** la APK sale de las prioridades. Conteo de tablas corregido a 63 ([línea base](linea-base-uptex.md)). MT-12 se separa de MT-13 (`accesos_soporte`). Inconsistencias I-12…I-17 (§40). |
 | **Rama analizada** | `feature/configurable-sgsi-platform` · base `a63eddf` · 103 entradas sin commit (preservadas) |
-| **Documentos relacionados** | [Auditoría previa](auditoria-arquitectura-multiempresa.md) · [Decisiones (ADR)](decisiones-arquitectonicas-multiempresa.md) · [Plan de implementación](plan-implementacion-multiempresa.md) · [Anomalías preexistentes de UPTex](anomalias-preexistentes-uptex.md) |
+| **Documentos relacionados** | [Auditoría previa](auditoria-arquitectura-multiempresa.md) · [Decisiones (ADR)](decisiones-arquitectonicas-multiempresa.md) · [Plan de implementación](plan-implementacion-multiempresa.md) · [Anomalías preexistentes de UPTex](anomalias-preexistentes-uptex.md) · [Línea base de datos](linea-base-uptex.md) · [Preflight de la F1](preflight-fase-1.md) |
 | **Estado del sistema** | **Una organización por instalación. NO es multiempresa.** |
 
 ---
@@ -28,7 +29,7 @@ Permitir que **varias organizaciones operen simultáneamente** en una misma inst
 
 | Elemento | Valor |
 |----------|-------|
-| Tablas | 61 (MySQL) · 62 migraciones registradas (46 en el repositorio; 16 provienen de otro código) |
+| Tablas | 63 (MySQL; corregido el 2026-11-26, antes «61») · 62 migraciones registradas (46 en el repositorio; 3 del esqueleto de Laravel generado al construir la imagen; 13 de otro código) · [línea base](linea-base-uptex.md) |
 | Con `organizacion_id` | 2 (`organizacion_marcas`, `organizacion_modulos`) |
 | *Global scopes* de aislamiento | 0 (`ActivityLog::booted()` solo garantiza la inmutabilidad) |
 | Organizaciones | 1 (`slug = principal`, UPTex) |
@@ -60,7 +61,7 @@ flowchart LR
     CT --> POL["Policy (rol GLOBAL)"]
     CT --> SV[Servicios / Repositorios]
     SV --> ORG["OrganizacionService::actual() = primera fila"]
-    SV --> DB[("MySQL: 59 de 61 tablas sin organizacion_id")]
+    SV --> DB[("MySQL: 61 de 63 tablas sin organizacion_id")]
     SV --> FS["Storage: evidencias/ documentos/ (planos), public/fotos-perfil"]
     SV --> CA["Caché: dashboard GLOBAL"]
     SV --> Q["Cola: destinatarios por rol GLOBAL"]
@@ -121,6 +122,8 @@ Formalizadas en el [registro ADR](decisiones-arquitectonicas-multiempresa.md):
 | 21 | **2FA obligatoria** para operadores y administradores de org; enrolamiento sin bloqueo; recuperación asistida auditable (P-7) |
 | 22 | **Proxies de confianza explícitos** (red interna de Docker) y nginx que sobrescribe `X-Forwarded-For` |
 | 23 | **Marca predeterminada de la plataforma**, inicializada con la de UPTex (consecuencia de P-5) |
+| 24 | **Relación membresía–rol en dos etapas (P-8):** FK simple en la F1; FK compuesta `(organizacion_id, rol_id)` en la F2, tras organizar los roles |
+| 25 | **Integridad de `accesos_soporte` (P-9):** `RESTRICT` hacia `usuarios`; las identidades no se borran físicamente; baja por suspensión o revocación |
 
 ## 9. Arquitectura objetivo
 
@@ -209,7 +212,8 @@ erDiagram
     ORGANIZACIONES ||--o{ DEPARTAMENTOS : "estructura"
     USUARIOS ||--o| OPERADORES_PLATAFORMA : "puede ser"
     ORGANIZACIONES ||--o{ ACCESOS_SOPORTE : "autoriza"
-    OPERADORES_PLATAFORMA ||--o{ ACCESOS_SOPORTE : "solicita"
+    USUARIOS ||--o{ ACCESOS_SOPORTE : "solicita (operador)"
+    USUARIOS |o--o{ ACCESOS_SOPORTE : "aprueba (admin de la org)"
 
     USUARIOS {
         bigint id PK
@@ -256,12 +260,14 @@ erDiagram
     ACCESOS_SOPORTE {
         bigint id PK
         bigint organizacion_id FK
-        bigint operador_id FK
-        bigint aprobado_por FK
+        bigint solicitado_por FK "usuarios RESTRICT"
+        bigint aprobado_por FK "usuarios RESTRICT, distinto"
         string estado
         timestamp expira_en
     }
 ```
+
+**Etapas de la relación membresía–rol (P-8 / ADR-24):** en la **F1**, `organizacion_membresias.rol_id` es una FK **simple** a `roles(id)`, porque los roles todavía son globales. En la **F2**, MT-03 da organización a los roles y MT-03B convierte esa FK en **compuesta** `(organizacion_id, rol_id) → roles(organizacion_id, id)`. El diagrama muestra el modelo final (después de la F2). Las invitaciones (`ORGANIZACION_INVITACIONES`) se crean en la F2, directamente con la FK compuesta.
 
 ### 11.1 `organizacion_membresias`
 
@@ -270,21 +276,33 @@ erDiagram
 | `id`, `uuid` | PK, `CHAR(36)` único | `uuid` en URLs (sin ids secuenciales) |
 | `organizacion_id` | FK `organizaciones` RESTRICT | |
 | `usuario_id` | FK `usuarios` RESTRICT | |
-| `rol_id` | FK compuesta `(organizacion_id, rol_id)` → `roles(organizacion_id, id)` RESTRICT | **el rol debe ser de la misma organización** (lo garantiza la BD) |
+| `rol_id` | **F1 (MT-04):** FK **simple** `roles(id)` RESTRICT, `NOT NULL`. **Desde la F2 (MT-03B):** FK **compuesta** `(organizacion_id, rol_id)` → `roles(organizacion_id, id)` RESTRICT | desde la F2, **el rol debe ser de la misma organización** (lo garantiza la BD). En la F1 los roles aún son globales: con una sola organización real no puede haber un rol de otra organización (ver las reglas de la F1) |
 | `estado` | `invitada`, `activa`, `suspendida`, `revocada` | |
-| `invitada_en`, `invitada_por`, `activada_en`, `suspendida_en`, `suspendida_por`, `revocada_en`, `revocada_por`, `motivo` | | historial del estado actual; el historial completo va en la bitácora |
+| `invitada_en`, `invitada_por`, `activada_en`, `suspendida_en`, `suspendida_por`, `revocada_en`, `revocada_por`, `motivo` | las columnas `*_por` son FK a `usuarios` RESTRICT (*nullable*) | historial del estado actual; el historial completo va en la bitácora. `RESTRICT` y no `SET NULL`: el autor de un cambio de estado es evidencia (§30.1.1) |
 | `ultimo_acceso_en` | timestamp | |
 | `version_acceso` | `INT UNSIGNED NOT NULL DEFAULT 1` | se incrementa con cada cambio de rol o estado; invalida la caché de autorización |
-| **Únicos** | `UNIQUE(organizacion_id, usuario_id)` · `UNIQUE(organizacion_id, id)` (para FK compuestas) | **una sola membresía por persona y organización** |
+| **Únicos** | `UNIQUE(organizacion_id, usuario_id)` · `UNIQUE(organizacion_id, id)` (para FK compuestas de los hijos, p. ej. `user_department_scope`); ambos desde la F1 | **una sola membresía por persona y organización** |
 
-**Reglas:**
+**Reglas de la F1 (relación simple; P-8 / ADR-24):**
+- **Backfill (MT-04):** una membresía por cada fila de `usuarios`, **incluidas** las que tienen borrado lógico (`deleted_at`). Hoy son 9: 8 activas y 1 suspendida que además tiene borrado lógico. `rol_id = usuarios.rol_id` (los 9 tienen rol; ninguno es `NULL`). `estado = suspendida` si `usuarios.estado = suspendido`; si no, `activa`. `organizacion_id = 1`.
+- **`usuarios.rol_id` sigue siendo la fuente de la autorización** durante la F1 (ADR-02): la F1 no cambia permisos.
+- **Sincronización:** mientras dure la F1, todo alta de usuario y todo cambio de su rol desde la gestión de cuentas existente se escribe en `usuarios.rol_id` **y** en su membresía de la organización 1, en la **misma transacción**. El invariante «una membresía por usuario, con el mismo rol» se verifica al cerrar la F1 y al empezar la F2.
+- La F1 **no** expone ninguna operación que asigne un rol a una membresía de otra organización, ni cree organizaciones reales. Las pruebas con dos organizaciones usan fábricas y no dependen de que el rol pertenezca a la organización (eso es MEM-03, en la F2).
+
+**Transición en la F2 (MT-03 → MT-03B):**
+1. MT-03 añade `roles.organizacion_id` (*nullable*), `clave_sistema`, el backfill a la org 1 y `UNIQUE(organizacion_id, id)`; después `NOT NULL` y `UNIQUE(organizacion_id, nombre)` en lugar de `UNIQUE(nombre)`. MySQL exige el índice `(organizacion_id, id)` antes de cualquier FK compuesta: lo comprobó el preflight (pruebas T2 y T3).
+2. MT-03B verifica que no hay membresías cuyo rol sea de otra organización (`membresia.organizacion_id <> rol.organizacion_id` = 0). Si hay alguna, se detiene. Después elimina la FK simple y crea la compuesta, en la misma migración y con reversión a la FK simple.
+3. Desde ese momento la regla «el rol es de la misma organización» la garantiza la BD (MEM-03).
+
+**Reglas generales:**
 - Volver a invitar a una persona revocada **reactiva la misma fila** (no crea duplicados); el cambio queda en la bitácora.
 - Solo cuentan las membresías `activa` de una organización `activa` (o `en_configuracion` para su administrador) **y** de una cuenta global `activa`.
 - Un administrador de organización no puede quitarse a sí mismo el último rol de administrador (debe quedar al menos uno con membresía activa).
 - `organizacion_id` y `usuario_id` son **inmutables** tras crearse la membresía.
 
 ### 11.2 `organizacion_invitaciones`
-`organizacion_id`, `email`, `rol_id` (FK compuesta con la org), `token_hash CHAR(64)` único (SHA-256 de un token de 40 bytes aleatorios), `expira_en` (≤ 7 días), `aceptada_en`, `revocada_en`, `creada_por`.
+**Se crea en la F2 (MT-05), después de MT-03**, directamente con la FK compuesta. No hace falta en la F1, que no tiene flujo de invitación (P-8 / ADR-24).
+`organizacion_id`, `email`, `rol_id` (FK compuesta `(organizacion_id, rol_id)` → `roles(organizacion_id, id)` RESTRICT), `token_hash CHAR(64)` único (SHA-256 de un token de 40 bytes aleatorios), `expira_en` (≤ 7 días), `aceptada_en`, `revocada_en`, `creada_por` (FK `usuarios` RESTRICT).
 - El token solo viaja en el correo.
 - Al aceptar se exige iniciar sesión, o crear la cuenta si no existe, con el **mismo correo**.
 - La respuesta al invitar es siempre «invitación enviada»: **no revela si la cuenta existe**.
@@ -334,7 +352,7 @@ El endpoint `PATCH /usuarios/{usuario}/suspender` mantiene su contrato para la S
 | Policies | permiso de la membresía + `registro.organizacion_id === contexto` |
 | FormRequests | `ExisteEnOrganizacion` y `UnicoEnOrganizacion` en lugar de `exists:` y `unique:` |
 | Servicios | relaciones polimórficas y cruzadas |
-| Base de datos | FK compuestas |
+| Base de datos | FK compuestas (en la membresía, desde la F2: ADR-24) |
 
 ## 13. Contexto organizacional
 
@@ -445,7 +463,7 @@ En el entorno `testing`, un `DB::listen` registra cada `SELECT`, `UPDATE` o `DEL
 |-------|---------------|-------------------|----------------|----------------------|-------------------|
 | `organizaciones` | raíz | — | — | — | + `estado`, `limites`… |
 | `organizacion_marcas`, `organizacion_modulos` | organizacional | **ya existe** | ya existen | — | sin cambios |
-| `organizacion_membresias`, `organizacion_invitaciones`, `organizacion_controles`, `accesos_soporte` | organizacional | sí | ver §11 y §16 | sí | **nuevas** |
+| `organizacion_membresias`, `organizacion_invitaciones`, `organizacion_controles`, `accesos_soporte` | organizacional | sí | ver §11 y §16 | sí (membresías: simple en la F1 y compuesta desde la F2, ADR-24; `accesos_soporte` → `usuarios`: simples `RESTRICT`, ADR-25) | **nuevas** (F1: membresías; F2: invitaciones; F4: controles; F9b: accesos de soporte) |
 | `operadores_plataforma` | global | — | `UNIQUE(usuario_id)` | — | **nueva**; exige 2FA confirmada |
 | `activity_log_red` | auxiliar (retención) | no (vía `activity_log`) | PK = `activity_log_id` | FK `activity_log` CASCADE | **nueva** (P-4); borrable al vencer la retención |
 | `solicitudes_recuperacion_2fa` | global (identidad) | no | `(usuario_id, estado)` | FK `usuarios` | **nueva** (P-7) |
@@ -511,6 +529,8 @@ En el entorno `testing`, un `DB::listen` registra cada `SELECT`, `UPDATE` o `DEL
 | `ON DELETE SET NULL` sobre una FK compuesta pondría `NULL` en `organizacion_id`, que es `NOT NULL`: MySQL **no permite** esa definición | Las relaciones `SET NULL` actuales (`activos.ubicacion_id`, `activos.responsable_id`, `incidentes.activo_id`, `computadoras.laboratorio_id`, `software_catalogo.activo_id`…) conservan su FK simple y suman la regla `ExisteEnOrganizacion` y el comando de integridad |
 | Laravel | Se declara con `$table->foreign(['organizacion_id', 'activo_id'])->references(['organizacion_id', 'id'])->on('activos')`. Las relaciones Eloquent (`belongsTo`) **no cambian**: siguen usando la columna simple. |
 | Referencias a usuarios (responsable, auditor, reportado_por) | `usuarios` es global, así que no hay FK compuesta. La regla `MiembroDeOrganizacion` exige una membresía activa al **asignar**. Las referencias históricas a ex miembros se conservan (historia). |
+| Referencias a usuarios **de las tablas nuevas** (membresías, invitaciones, `accesos_soporte`, `operadores_plataforma`, `solicitudes_recuperacion_2fa`) | `RESTRICT`, nunca `SET NULL` ni `CASCADE`: registran **quién** hizo algo con efectos de seguridad. Además, MySQL no admite un `CHECK` sobre una columna con acción referencial (ERROR 3823, comprobado en el preflight). Las identidades no se borran físicamente (§30.1.1, ADR-25) |
+| FK hacia un padre que aún no tiene `(organizacion_id, id)` | No se puede crear una FK compuesta hacia un padre sin la columna y su índice (ERROR 3734 y 1822, comprobados). Se crea primero la FK **simple** y se convierte en compuesta cuando el padre ya tiene organización: membresías → roles en MT-03B (ADR-24) |
 | Polimórficas (evidencias, comentarios, análisis, bitácora) | Sin FK posible. El servicio valida que `dueño.organizacion_id === ctx` y el comando `sgsi:verificar-aislamiento` (solo lectura) detecta filas cuya org difiere de la de su dueño; corre en la CI y semanalmente |
 | Rendimiento | Índices compuestos `(org, …)`; el volumen actual es pequeño (< 100 k filas, salvo CVE, que es global) |
 
@@ -537,22 +557,26 @@ Regla: toda tabla organizacional tiene `organizacion_id` como **primera** column
 
 ## 19. Migraciones (especificación)
 
-Todas son **aditivas y reversibles** hasta la fase de restricciones. Cada una va en su propio archivo con fecha posterior a `2026_11_25_000001`, y su nombre debe ser **distinto** de las 16 migraciones ajenas (verificarlo contra la tabla `migrations` antes de crearla).
+Todas son **aditivas y reversibles** hasta la fase de restricciones. Cada una va en su propio archivo con fecha posterior a `2026_11_25_000001`, y su nombre debe ser **distinto** de las 62 migraciones registradas, incluidas las 16 sin archivo en el repositorio (verificarlo contra la tabla `migrations` antes de crearla). En el preflight no hubo ningún choque con los nombres previstos.
 
-| # | Migración | Reversible | Datos |
-|---|-----------|------------|-------|
-| MT-01 | `organizaciones`: estado, trazabilidad, límites | sí | UPTex = `activa` |
-| MT-02 | `operadores_plataforma` | sí | 0 filas (el operador se crea con un comando) |
-| MT-03 | `roles`: `organizacion_id` *nullable*, `clave_sistema` + backfill a org 1 | sí | 6 |
-| MT-04 | `organizacion_membresias` + backfill desde `usuarios.rol_id` | sí | 9 |
-| MT-05 | `organizacion_invitaciones`, `accesos_soporte` | sí | 0 |
-| MT-06 | `organizacion_id` *nullable* + índice en todas las tablas de §15 (en orden de FK) | sí | — |
-| MT-07 | Backfill `organizacion_id = 1` por lotes; mixtas (`amenazas`, `vulnerabilidades`) = `NULL` | sí (poner `NULL`) | todas |
-| MT-08 | `activity_log`: `ambito`, `origen`, `acceso_soporte_id`, `contexto`; tabla `activity_log_red` (IP); `evidencias`: `tamano_bytes`; `documento_version`: `hash_sha256`, `mime_type`, `tamano_bytes` | sí | backfill de tamaño y hash **solo** para archivos presentes (B1); A1–A7 quedan `NULL` |
-| MT-09 | `organizacion_controles` + copia del estado de `controles_iso` | sí | 93 |
-| MT-10 | **Restricciones:** `NOT NULL`, FK a `organizaciones`, `UNIQUE(org, id)`, únicos por org, FK compuestas | sí (quitar restricciones) | — |
-| MT-11 | Archivos: copiar a `orgs/{uuid}/…` y `identidades/{uuid}/…`, verificar el hash y actualizar la ruta (comando, no migración de esquema) | sí (rutas antiguas conservadas) | según la [línea base](anomalias-preexistentes-uptex.md): B1 se copia; B2–B7 ya están en su prefijo; A1–A7 conservan su ruta; C1 no se toca |
-| MT-12 | `organizaciones.politica_2fa` (`administradores` por defecto); `solicitudes_recuperacion_2fa`; `accesos_soporte` con los campos completos de §30.1 (sustituye la definición provisional de MT-05) | sí | 0 filas |
+| # | Migración | Fase | Reversible | Datos |
+|---|-----------|------|------------|-------|
+| MT-01 | `organizaciones`: estado, trazabilidad, límites | F1 | sí | UPTex = `activa` |
+| MT-04 | `organizacion_membresias` (FK de `rol_id` **simple** a `roles(id)` RESTRICT; `UNIQUE(org, usuario)`, `UNIQUE(org, id)`) + backfill desde `usuarios.rol_id` | **F1** | sí | 9 (incluida la suspendida con borrado lógico) |
+| MT-02 | `operadores_plataforma` (`usuario_id` FK `usuarios` RESTRICT) | F2 | sí | 0 filas (el operador se crea con un comando) |
+| MT-03 | `roles`: `organizacion_id` *nullable* + backfill a la org 1 + `clave_sistema` + `UNIQUE(organizacion_id, id)`; después `NOT NULL` y `UNIQUE(organizacion_id, nombre)` en lugar de `UNIQUE(nombre)` | F2 | sí | 6 |
+| **MT-03B** | **Conversión** de `organizacion_membresias.rol_id`: verificación previa (0 membresías con rol de otra org), retiro de la FK simple y creación de la FK compuesta `(organizacion_id, rol_id)` → `roles(organizacion_id, id)` RESTRICT | **F2** | sí (vuelve a la FK simple) | 0 cambios de datos |
+| MT-05 | `organizacion_invitaciones` (FK compuesta al rol desde su creación) | **F2** | sí | 0 |
+| MT-12 | `organizaciones.politica_2fa` (`administradores` por defecto); `solicitudes_recuperacion_2fa` (FK `usuarios` RESTRICT) | F2 | sí | 0 filas |
+| MT-06 | `organizacion_id` *nullable* + índice en todas las tablas de §15 (en orden de FK) | F4 | sí | — |
+| MT-07 | Backfill `organizacion_id = 1` por lotes; mixtas (`amenazas`, `vulnerabilidades`) = `NULL` | F4 | sí (poner `NULL`) | todas |
+| MT-08 | `activity_log`: `ambito`, `origen`, `acceso_soporte_id` (columna *nullable* e índice; **sin FK** hasta MT-13), `contexto`; tabla `activity_log_red` (IP); `evidencias`: `tamano_bytes`; `documento_version`: `hash_sha256`, `mime_type`, `tamano_bytes` | F4 | sí | backfill de tamaño y hash **solo** para archivos presentes (B1); A1–A7 quedan `NULL` |
+| MT-09 | `organizacion_controles` + copia del estado de `controles_iso` | F4 | sí | 93 |
+| MT-10 | **Restricciones:** `NOT NULL`, FK a `organizaciones`, `UNIQUE(org, id)`, únicos por org, FK compuestas | F4 | sí (quitar restricciones) | — |
+| MT-11 | Archivos: copiar a `orgs/{uuid}/…` y `identidades/{uuid}/…`, verificar el hash y actualizar la ruta (comando, no migración de esquema) | F6 | sí (rutas antiguas conservadas) | según la [línea base](anomalias-preexistentes-uptex.md): B1 se copia; B2–B7 ya están en su prefijo; A1–A7 conservan su ruta; C1 no se toca |
+| **MT-13** | `accesos_soporte` completa (§30.1): FK `organizacion_id` RESTRICT; `solicitado_por`, `aprobado_por` y `revocado_por` → `usuarios(id)` **RESTRICT**; `CHECK (aprobado_por IS NULL OR aprobado_por <> solicitado_por)`; después, FK `activity_log.acceso_soporte_id` → `accesos_soporte(id)` RESTRICT | **F9b** | sí | 0 filas |
+
+El orden de la tabla es el de ejecución: F1 (MT-01, MT-04), F2 (MT-02, MT-03, MT-03B, MT-05, MT-12), F4 (MT-06…10), F6 (MT-11) y F9b (MT-13). La numeración se conserva por trazabilidad con la v1.1. MT-13 sustituye la parte de `accesos_soporte` que la v1.1 repartía entre MT-05 y MT-12 (I-15).
 
 ## 20. Migración de UPTex
 
@@ -561,9 +585,12 @@ flowchart TD
     B0[Backup BD + storage + APP_KEY] --> B1{¿Backup restaurable<br/>en pila desechable?}
     B1 -- no --> STOP[DETENER]
     B1 -- sí --> L0[Línea base: conteos, CHECKSUM TABLE,<br/>hashes de archivos, anomalías conocidas]
-    L0 --> M1[MT-01..05 organización, operador, roles, membresías]
-    M1 --> V1{¿9 usuarios = 9 membresías<br/>y 6 roles en org 1?}
-    V1 -- no --> RB[Rollback del paso]
+    L0 --> M1[F1: MT-01 estados + MT-04 membresías<br/>con FK de rol simple]
+    M1 --> V0{¿9 usuarios = 9 membresías<br/>con el mismo rol?}
+    V0 -- no --> RB[Rollback del paso]
+    V0 -- sí --> M1B[F2: MT-02, MT-03 roles en org 1,<br/>MT-03B FK compuesta, MT-05, MT-12]
+    M1B --> V1{¿6 roles en org 1 y 0 membresías<br/>con rol de otra org?}
+    V1 -- no --> RB
     V1 -- sí --> M2[MT-06..09 columnas nullable + backfill]
     M2 --> V2{¿0 nulos, conteos = línea base,<br/>0 relaciones cruzadas, 0 duplicados?}
     V2 -- no --> RB
@@ -578,11 +605,11 @@ flowchart TD
 
 **Procedimiento:**
 1. **Backup:** `scripts/backup.sh` + copia de `APP_KEY` fuera del servidor.
-2. **Validar el backup:** `gzip -t`, conteo de `CREATE TABLE` = 61 y restauración completa en una pila desechable (la misma técnica que `scripts/pruebas/backend-aislado.sh`), con la suite en verde sobre los datos restaurados.
+2. **Validar el backup:** `gzip -t`, conteo de `CREATE TABLE` = 63 ([línea base](linea-base-uptex.md)) y restauración completa en una pila desechable (la misma técnica que `scripts/pruebas/backend-aislado.sh`), con la suite en verde sobre los datos restaurados.
 3. **Organización inicial:** la fila con `slug = 'principal'` (`id = 1`). Se aborta si hay ≠ 1 organizaciones.
-4. **Preparar las migraciones:** comparar sus nombres contra la tabla `migrations` (las 16 ajenas).
-5. **Membresías:** una por usuario (incluidos los suspendidos: estado `suspendida` si `usuarios.estado = suspendido`), con el rol equivalente de la org 1.
-6. **Roles:** `clave_sistema` por correspondencia de nombre (Administrador → `administrador_organizacion`, Responsable SGSI → `responsable_sgsi`…). Los personalizados quedan con `clave_sistema = NULL`.
+4. **Preparar las migraciones:** comparar sus nombres contra la tabla `migrations` (62 registradas, 16 de ellas sin archivo en el repositorio).
+5. **Membresías (F1, MT-04):** una por usuario, incluidos los suspendidos (estado `suspendida` si `usuarios.estado = suspendido`) y los que tienen borrado lógico. Su `rol_id` es el mismo `usuarios.rol_id` (FK simple; ADR-24).
+6. **Roles (F2, MT-03 y MT-03B):** `organizacion_id = 1` y `clave_sistema` por correspondencia de nombre (Administrador → `administrador_organizacion`, Responsable SGSI → `responsable_sgsi`…). Los personalizados quedan con `clave_sistema = NULL`. Después, la FK de la membresía al rol pasa a ser compuesta.
 7. **Asignar datos:** backfill por lotes de 1000 dentro de transacciones.
 8. **Verificar datos:** `SELECT COUNT(*) WHERE organizacion_id IS NULL` = 0 por tabla (salvo las mixtas); conteos = línea base.
 9. **Verificar relaciones:** consultas de relaciones cruzadas (`hijo.org <> padre.org`) = 0; polimórficas con dueño inexistente = la cifra de la línea base.
@@ -604,7 +631,8 @@ flowchart TD
 | Hashes | ≥ 1 diferencia |
 | Migración incompleta | alguna MT sin registrar o con error |
 | Usuarios sin membresía | ≥ 1 |
-| Roles inválidos | membresía con un rol de otra org o sin rol |
+| Roles inválidos | membresía sin rol (F1); membresía con un rol de otra org (desde MT-03B) |
+| Desincronización de rol (F1) | ≥ 1 membresía de la org 1 con `rol_id` distinto de `usuarios.rol_id` |
 
 ## 21. Archivos
 
@@ -778,14 +806,16 @@ Modificar una organización solo escribe filas con su `organizacion_id`, a trav�
 
 ### 30.1 Acceso de soporte excepcional (P-3, P-6 / ADR-05)
 
-**Tabla `accesos_soporte`:**
+**Tabla `accesos_soporte`** (se crea en la F9b con MT-13):
 
 | Columna | Regla |
 |---------|-------|
 | `id`, `uuid` | uuid en URLs |
-| `organizacion_id` | FK; **una** org por acceso |
-| `solicitado_por` | usuario operador (debe estar en `operadores_plataforma`, activo y con 2FA) |
-| `aprobado_por` | usuario con membresía **activa** de `administrador_organizacion` en esa org, con 2FA; **≠ `solicitado_por`** (lo impide un `CHECK` y una validación de servicio) |
+| `organizacion_id` | FK `organizaciones` **RESTRICT**, `NOT NULL`; **una** org por acceso |
+| `solicitado_por` | FK `usuarios(id)` **RESTRICT**, `NOT NULL`. Usuario operador: debe estar en `operadores_plataforma`, activo y con 2FA (validación de servicio). Se referencia a `usuarios` y no a `operadores_plataforma` para que el `CHECK` compare dos ids del mismo dominio |
+| `aprobado_por` | FK `usuarios(id)` **RESTRICT**, *nullable* (`NULL` hasta la aprobación). Usuario con membresía **activa** de `administrador_organizacion` en esa org, con 2FA; **≠ `solicitado_por`**: lo impiden `CHECK (aprobado_por IS NULL OR aprobado_por <> solicitado_por)` y una validación de servicio |
+| `revocado_por` | FK `usuarios(id)` **RESTRICT**, *nullable* |
+| Acciones referenciales | **ninguna** `SET NULL` ni `CASCADE` hacia `usuarios` (P-9 / ADR-25). Motivos: (1) MySQL 8 rechaza un `CHECK` sobre una columna con acción referencial (ERROR 3823; con `RESTRICT` el `CHECK` se crea y rechaza la autoaprobación con ERROR 3819, comprobado en el preflight, pruebas T5–T7); (2) un `SET NULL` borraría **quién** solicitó, aprobó o revocó, y con `aprobado_por = NULL` el registro parecería «no aprobado», lo que falsearía la evidencia |
 | `motivo` | texto ≥ 20 caracteres (obligatorio) |
 | `modulos` | JSON: lista de claves de `CatalogoModulos` (subconjunto de los módulos activos) |
 | `incluye_descargas` | bool, `false` por defecto: archivos y exportaciones solo si se marca |
@@ -807,6 +837,34 @@ Modificar una organización solo escribe filas con su `organizacion_id`, a trav�
   - en la plataforma: solicitud, aprobación, inicio, fin, expiración y revocación, solo con metadatos.
 - **Revocación inmediata:** `POST /organizacion/accesos-soporte/{uuid}/revocar` (admin de la org) o `/plataforma/accesos-soporte/{uuid}/finalizar` (operador). Surte efecto en la **siguiente petición**. No se cachea el estado del acceso; se lee en cada petición, con un índice por PK.
 - **Avisos:** banner permanente en la SPA durante el soporte; notificación a los administradores de la org al iniciar y al terminar.
+- **Validez del aprobador:** al **iniciar** y en **cada petición** se comprueba, además, que la membresía del aprobador siga `activa`, con `administrador_organizacion` y con 2FA, y que su cuenta global siga activa. Si no es así, el acceso pasa a `revocado` con `motivo_revocacion = aprobador_no_vigente` (*fail-closed*); la org puede aprobar otro.
+
+#### 30.1.1 Eliminación y baja de usuarios (P-9 / ADR-25)
+
+**Comportamiento ante la eliminación de un usuario:**
+
+| Operación | Efecto sobre `accesos_soporte` y la integridad |
+|-----------|------------------------------------------------|
+| **Borrado físico** (`DELETE FROM usuarios`) de alguien referenciado en `solicitado_por`, `aprobado_por` o `revocado_por` | MySQL lo **rechaza** (ERROR 1451, por `RESTRICT`). No se borra ni la identidad ni el registro de soporte: la evidencia se conserva. Lo mismo ocurre con las membresías (`usuario_id` y `*_por`) y con las FK `RESTRICT` que ya existen hacia `usuarios` (incidentes, auditorías, comentarios, acciones correctivas, exportaciones) |
+| **Borrado lógico** (`deleted_at`, `SoftDeletes` del modelo `Usuario`) | No activa ninguna FK. Las filas de `accesos_soporte` quedan intactas y siguen apuntando a la identidad. Una identidad con borrado lógico no cumple «cuenta activa», así que no puede solicitar, aprobar ni usar un acceso |
+| `CASCADE` existentes hacia `usuarios` (`ia_*`, `notificaciones`, `push_suscripciones`, `user_department_scope`) | Solo se dispararían con un borrado físico, que la existencia de cualquier `RESTRICT` ya impide. No afectan a `accesos_soporte` |
+
+**Estado actual verificado (2026-11-26):** la API **no tiene** ningún endpoint de borrado de usuarios (`DELETE /usuarios` no existe). La baja actual es la **suspensión** (`PATCH /usuarios/{usuario}/suspender`), y el modelo usa borrado lógico. El diseño mantiene esta regla: **las identidades no se borran físicamente** desde la aplicación.
+
+**Procedimiento de baja o desactivación** (en orden; cada paso queda en la bitácora):
+
+| Caso | Pasos | Efecto en `accesos_soporte` |
+|------|-------|------------------------------|
+| La persona deja **una** organización | El administrador de esa org **revoca** su membresía (§11.4). | Si era aprobadora, sus accesos `solicitado`, `aprobado` o `activo` en esa org pasan a `revocado` (`aprobador_no_vigente`). Los finalizados se conservan sin cambios |
+| La persona deja de ser **administradora** de la org (cambio de rol) | Cambio de rol de la membresía (`version_acceso + 1`). | Igual que la fila anterior |
+| Un **operador** deja la función | 1) `operadores_plataforma.activo = false`, con 2FA del operador que lo ejecuta; 2) se revocan sus accesos `activo` y `aprobado` (`solicitante_no_vigente`). | Los registros se conservan y siguen apuntando a su identidad |
+| La persona deja **toda** la plataforma | El operador hace la **suspensión global** (§11.4): se cierran sesiones; sus membresías conservan su estado. Opcionalmente, borrado lógico de la identidad. | Se revocan todos sus accesos vigentes, como solicitante y como aprobadora |
+| Petición de **supresión de datos personales** | No se borra la fila: se **seudonimiza** la identidad (nombre, correo, foto) con un procedimiento auditado del operador. Los ids y la evidencia se conservan. | Las referencias siguen válidas; la bitácora muestra la identidad seudonimizada. Se define en **PD-06** (antes de F9b) |
+
+**Implicaciones para la integridad referencial:**
+- Toda fila de `accesos_soporte` tiene siempre solicitante y organización válidos. Si está aprobada, también tiene aprobador: no hay referencias colgantes y el `CHECK` sigue aplicándose.
+- La única forma de que un usuario «desaparezca» sería un borrado físico manual en la BD, y `RESTRICT` lo impide. Una limpieza física futura, si se aprobara, exigiría antes seudonimizar y conservar la evidencia, nunca `SET NULL`.
+- Al borrar una **organización** (no previsto: se desactiva, §10.2), `organizacion_id` RESTRICT también impide perder los registros de soporte.
 
 ```mermaid
 sequenceDiagram
@@ -888,7 +946,7 @@ flowchart LR
 - **IDs secuenciales:** además, `TieneUuidPublico` en `Riesgo`, `Auditoria`, `NoConformidad`, `AccionCorrectiva`, `Laboratorio`, `Edificio` y `Ubicacion` (fase 5), como defensa adicional.
 - **Manipulación de `organizacion_id`:** no es *fillable* y es inmutable (L2), y la BD lo valida con FK compuestas (L3).
 - **Bypass de scopes:** reglas `arch` + detector de consultas (L5).
-- **Escalada de privilegios:** el `Gate::before` revisado no aplica a `plataforma.*`; el rol pertenece a la org (FK compuesta en la membresía).
+- **Escalada de privilegios:** el `Gate::before` revisado no aplica a `plataforma.*`; el rol pertenece a la org (FK compuesta en la membresía desde la F2, ADR-24; en la F1 la autorización no usa la membresía).
 - **Enumeración:** únicos por org; respuestas de invitación indistinguibles.
 - **Contexto residual:** `scoped` + limpieza + `409` entre pestañas.
 - **Archivos:** privados + verificación del prefijo.
@@ -901,10 +959,13 @@ flowchart LR
 | Consulta cruda olvidada | media | crítico | L3 + L5 + revisión de `DB::table`/`selectRaw` (inventario en la fase 5) |
 | Fallo en la migración de UPTex | baja | crítico | backup por paso, criterios de bloqueo, ensayo previo en una copia |
 | Bloqueo de los administradores de UPTex al cambiar `Gate::before` | media | alto | MT-04 crea las membresías **antes** de activar el nuevo Gate; prueba R-03 |
-| Romper la APK y la PWA | baja | alto | la sesión sigue por cookie; el selector es una pantalla nueva; las URLs opacas no cambian |
+| Romper la PWA (la APK queda fuera de las prioridades por P-10: no se valida ni se mantiene) | baja | alto | la sesión sigue por cookie; el selector es una pantalla nueva; las URLs opacas no cambian |
+| **Nuevo (P-8):** en la F1 la BD todavía no garantiza que el rol de una membresía sea de su organización | baja | medio | una sola organización real hasta cerrar la F10; la F1 no asigna roles entre organizaciones; MT-03B lo impone en la F2 tras verificar 0 cruces (MEM-03, MEM-08) |
+| **Nuevo (P-8):** en la F1, `usuarios.rol_id` y la membresía se desincronizan si se cambia un rol | media | alto | escritura en las dos en la misma transacción; invariante verificado al cerrar la F1 y antes de MT-03B (MEM-07); criterio de bloqueo §20 |
+| **Nuevo (P-9):** un borrado físico de usuario, hecho a mano en la BD, falla por `RESTRICT` | baja | bajo | es el comportamiento deseado: la baja se hace por suspensión, revocación o seudonimización (§30.1.1); prueba SOP-12 |
 | Rendimiento por FK compuestas | baja | medio | índices `(org, id)`; medir con `EXPLAIN` |
 | Complejidad para el calendario de la tesis | alta | medio | fases con resultados medibles; las fases 9b y la etapa 2 de dominios son opcionales |
-| Datos ajenos (16 migraciones, CVE) | media | medio | confirmar su origen antes de la fase 3 |
+| Datos ajenos (13 migraciones sin archivo, CVE; otras 3 son del esqueleto de Laravel) | media | medio | confirmar su origen antes de la fase 3 |
 | **Nuevo (P-7):** los 4 administradores de UPTex no tienen 2FA; una regla de bloqueo los dejaría fuera | alta | alto | contexto de **enrolamiento** en lugar de bloqueo; aviso previo; prueba 2FA-03 |
 | **Nuevo (P-7):** el único operador pierde su 2FA y sus códigos, y nadie puede ejecutar la recuperación asistida | baja | alto | al menos 2 operadores, o un procedimiento de consola auditado (PD-02) |
 | **Nuevo (P-3):** un endpoint GET con efectos secundarios no detectado rompe el «solo lectura» del soporte | media | alto | lista de denegación + SOP-08 (barrido de todas las rutas en contexto de soporte) |
@@ -920,8 +981,8 @@ Detalle, *checklists* y criterios en el [plan de implementación](plan-implement
 | Fase | Contenido | Depende de |
 |------|-----------|------------|
 | 0 | Aprobación del diseño + línea base | — |
-| 1 | Organizaciones (estados), membresías, contexto | 0 |
-| 2 | Roles por org, permisos de la membresía, operador, **2FA obligatoria y recuperación**, suspensión de membresías | 1 |
+| 1 | Organizaciones (estados), membresías con **FK de rol simple** (ADR-24), contexto | 0 |
+| 2 | Roles por org (MT-03) y **conversión a FK compuesta** (MT-03B), invitaciones, permisos de la membresía, operador, **2FA obligatoria y recuperación**, suspensión de membresías | 1 |
 | 3 | Infraestructura de aislamiento (trait, reglas, detector, comando de integridad) **sin activar** | 2 |
 | 4 | Migración de datos de UPTex (MT-06…10) | 3 |
 | 5 | Aislamiento de módulos operativos (activar el trait por módulo) | 4 |
@@ -953,11 +1014,11 @@ Cada org tiene datos espejo con los mismos nombres y claves (por ejemplo, la uni
 | ACC-02 | Acceso | beto inicia sesión | + | selector con A y B (C no aparece: suspendida) |
 | ACC-03 | Acceso | fede inicia sesión | − | sin organizaciones; `/activos` → 403 |
 | ACC-04 | Acceso | gaby intenta usar B | − | 403; no aparece en el selector |
-| MEM-01 | Membresías | carla invita un correo existente y uno inexistente | + / manip. | respuesta idéntica en ambos casos |
-| MEM-02 | Membresías | se duplica una membresía (A, ana) | − | violación de `UNIQUE` |
-| MEM-03 | Membresías | membresía con un rol de otra org | − | violación de la FK compuesta |
-| MEM-04 | Membresías | ana revoca a beto en A mientras beto navega | concurr. | la siguiente petición de beto en A → 403 (≤ 60 s) |
-| MEM-05 | Membresías | el último administrador se quita el rol | − | 422 |
+| MEM-01 | Membresías (F2) | carla invita un correo existente y uno inexistente | + / manip. | respuesta idéntica en ambos casos |
+| MEM-02 | Membresías (F1) | se duplica una membresía (A, ana) | − | violación de `UNIQUE` |
+| MEM-03 | Membresías (F2, tras MT-03B) | membresía con un rol de otra org | − | violación de la FK compuesta |
+| MEM-04 | Membresías (F1) | la membresía de beto en A pasa a `revocada` mientras beto navega (en la F1 la prueba cambia el estado directamente; el endpoint de revocación llega en la F2 y repite la prueba) | concurr. | la siguiente petición de beto en A → 403 (≤ 60 s) |
+| MEM-05 | Membresías (F2) | el último administrador se quita el rol | − | 422 |
 | ROL-01 | Roles | beto es auditor en A y consulta en B | + | permisos distintos según el contexto |
 | ROL-02 | Roles | carla crea un rol «Administrador» en B | − | nombre reservado |
 | ROL-03 | Roles | un rol personalizado de B no afecta a A | aisl. | A sin cambios |
@@ -1056,7 +1117,13 @@ Cada org tiene datos espejo con los mismos nombres y claves (por ejemplo, la uni
 | R-01 | Regresión | suite actual (373 + 127) con una sola org | reg. | verde **sin cambiar expectativas funcionales** |
 | R-02 | Regresión | migración sobre una copia de UPTex | reg. | conteos y hashes = línea base |
 | R-03 | Regresión | los admins de UPTex siguen administrando tras el nuevo `Gate::before` | reg. | permitido |
-| R-04 | Regresión | APK y PWA: login, sesión y descarga | reg. | funcionan (prueba manual guiada) |
+| R-04 | Regresión | web y PWA: login, sesión y descarga (la APK quedó fuera de las prioridades por P-10 y no se prueba) | reg. | funcionan (prueba manual guiada) |
+| MEM-06 | Membresías (F1) | membresía con un `rol_id` inexistente | − | violación de la FK simple a `roles(id)` |
+| MEM-07 | Membresías (F1) | backfill MT-04 sobre una copia de UPTex, y alta o cambio de rol de un usuario durante la F1 | reg. | 9 = 9, incluida la suspendida con borrado lógico; `rol_id` = `usuarios.rol_id` en todas, también tras el alta o el cambio |
+| MEM-08 | Membresías (F2) | MT-03B sobre una copia de UPTex (y su reversión) | reg. | 9 membresías conservadas; FK compuesta presente; MEM-03 en verde; la reversión vuelve a la FK simple sin perder filas |
+| SOP-12 | Integridad del soporte | borrado físico, en la BD de pruebas, de un usuario referenciado como solicitante, aprobador o revocador | − | ERROR 1451 (`RESTRICT`); el acceso y la identidad intactos |
+| SOP-13 | Integridad del soporte | se revoca la membresía del aprobador (o pierde el rol de admin) con un acceso `aprobado` y otro `activo` | − | ambos pasan a `revocado` (`aprobador_no_vigente`); la siguiente petición del operador → 403 |
+| SOP-14 | Integridad del soporte | `INSERT` directo en la BD con `aprobado_por = solicitado_por` | − | ERROR 3819 (violación del `CHECK`), además del rechazo del servicio (SOP-02) |
 
 ## 35. Criterios de aceptación (multiempresa funcional)
 
@@ -1073,12 +1140,16 @@ El sistema solo se declarará **multiempresa funcional** cuando se cumplan **tod
 10. **P-4:** IP-01…04 y PRX-01…04 en verde; `TRUSTED_PROXIES` sin `*`.
 11. **P-5:** ninguna ruta, columna ni configuración depende de dominios por organización; toda la marca pública pasa por `ResolverMarcaPublica`.
 12. **P-7:** 2FA-01…06 y R2FA-01…05 en verde; 0 operadores ni administradores de org operando sin 2FA.
+13. **P-8:** MEM-03, MEM-06, MEM-07 y MEM-08 en verde; todas las membresías con FK compuesta al rol de su organización (verificable en `information_schema.referential_constraints`).
+14. **P-9:** SOP-12…14 en verde; 0 FK `SET NULL` o `CASCADE` hacia `usuarios` desde `accesos_soporte`, membresías, invitaciones, operadores o solicitudes de recuperación; ningún endpoint de borrado físico de identidades.
 
 ## 36. Rollback
 
 | Punto | Cómo revertir |
 |-------|--------------|
 | MT-01…09 | `migrate:rollback` del paso (columnas *nullable* y tablas nuevas) o restaurar el backup del paso |
+| MT-03B | `migrate:rollback`: retira la FK compuesta y restablece la FK simple a `roles(id)`; no cambia datos |
+| MT-13 | `migrate:rollback` del paso (tabla nueva y FK de `activity_log.acceso_soporte_id`), solo si no hubo accesos reales; si los hubo, se desactivan las rutas y se conservan los registros |
 | MT-10 | migración de reversión que quita restricciones (no datos) |
 | MT-11 | las rutas antiguas siguen en el disco: revertir `path_storage` desde la tabla de equivalencias guardada por el comando |
 | MT-12 | `migrate:rollback` (tablas nuevas sin datos operativos) |
@@ -1098,7 +1169,7 @@ El sistema solo se declarará **multiempresa funcional** cuando se cumplan **tod
 ## 38. Recomendaciones
 1. ~~Aprobar las ADR~~ **Hecho (2026-11-25).** Resolver PD-01…PD-05 (§39.1) antes de la fase indicada en cada una.
 2. Recuperar los 7 archivos faltantes de UPTex antes de la fase 4, si es posible.
-3. Confirmar el origen de las 16 migraciones y las tablas CVE antes de la fase 3.
+3. Confirmar el origen de las 13 migraciones ajenas y las tablas CVE antes de la fase 3 (las otras 3 sin archivo son del esqueleto de Laravel).
 4. Mantener la regla de no crear una segunda organización real hasta cerrar la fase 10.
 5. Para la tesis: presentar las 5 capas, la matriz §34 y los resultados R-02 como evidencia verificable.
 
@@ -1114,6 +1185,14 @@ El sistema solo se declarará **multiempresa funcional** cuando se cumplan **tod
 | P-6 | Duración del soporte | **2 horas**, con revocación automática aunque la sesión siga abierta | 05 |
 | P-7 | 2FA | **Obligatoria** para operadores y administradores de org; preparada para todos; recuperación segura | 21 |
 
+**Decisiones del 2026-11-26** (preflight de la F1, [preflight-fase-1.md](preflight-fase-1.md)):
+
+| # | Decisión | Resolución | ADR |
+|---|----------|------------|-----|
+| P-8 | Dependencia membresías → roles (IF-07) | **Opción A aprobada:** FK simple en la F1; transformación a FK compuesta y roles organizacionales en la F2 (MT-03, MT-03B). Consecuencia: las invitaciones (MT-05) pasan a la F2 | 24 |
+| P-9 | FK de `accesos_soporte` hacia `usuarios` | **`RESTRICT` aprobado;** sin `SET NULL` (contradice el `CHECK` de autoaprobación y la integridad de la evidencia). Comportamiento ante eliminación y procedimiento de baja documentados (§30.1.1) | 25 |
+| P-10 | APK | **Fuera de las prioridades:** no se firma, mantiene, reconstruye ni prueba. No se modifican archivos de Android salvo una dependencia indispensable de la web multiempresa, que se informaría antes | 20 |
+
 ### 39.1 Decisiones nuevas que surgieron (pendientes, no bloquean el inicio de la F1)
 
 | # | Decisión | Propuesta | Necesaria antes de |
@@ -1123,6 +1202,7 @@ El sistema solo se declarará **multiempresa funcional** cuando se cumplan **tod
 | PD-03 | Huérfano C1 (foto pública sin referencia) | conservarlo fuera del disco público (cuarentena) sin borrarlo | F6 |
 | PD-04 | Caducidad de una aprobación de soporte no usada | 24 h | F9 |
 | PD-05 | ¿El soporte puede usar la búsqueda global y el dashboard? | sí, si su módulo está autorizado (son lectura) | F9 |
+| PD-06 | Supresión de datos personales de una identidad (P-9) | seudonimización auditada por el operador, sin borrado físico ni `SET NULL` | F9b |
 
 ## 40. Inconsistencias detectadas al incorporar las decisiones (y su solución)
 
@@ -1139,18 +1219,27 @@ El sistema solo se declarará **multiempresa funcional** cuando se cumplan **tod
 | I-09 | `trustProxies('*')` + nginx que **añade** `X-Forwarded-For` (P-4) | red de confianza explícita + nginx que sobrescribe | ADR-22 |
 | I-10 | `documento_version` sin hash, MIME ni tamaño: no se podrían validar recuperaciones | MT-08 añade esas columnas | ADR-16 |
 | I-11 | La v1.0 decía «0 marcas» y hoy existe la marca v1 (aplicada por el responsable) | línea base actualizada; B2–B7 incluidos | anomalías §3 |
+| I-12 | (preflight) MT-04 en la F1 declaraba una FK compuesta hacia `roles(organizacion_id, id)`, pero esa columna llega con MT-03 en la F2: la primera migración de la F1 fallaría (ERROR 3734) | **P-8:** FK simple en la F1 y MT-03B en la F2 | ADR-24, §11.1, §19 |
+| I-13 | (preflight) MT-05 (invitaciones, F1) tenía el mismo problema | invitaciones a la F2, creadas tras MT-03 con FK compuesta | ADR-24, §11.2 |
+| I-14 | (preflight) el diseño no fijaba la acción referencial de `accesos_soporte` hacia `usuarios`; con `SET NULL`, MySQL rechaza el `CHECK` de autoaprobación (ERROR 3823) | **P-9:** `RESTRICT`; procedimiento de baja sin borrado físico | ADR-25, §30.1 |
+| I-15 | (preflight) `accesos_soporte` aparecía en MT-05 (F1), MT-12 (F2) y F9b | una sola migración, MT-13 en la F9b; MT-12 queda para la 2FA | §19 |
+| I-16 | (preflight) MT-08 (F4) añade `activity_log.acceso_soporte_id`, pero la tabla destino se crea en la F9b | la columna se crea sin FK en MT-08; MT-13 añade la FK `RESTRICT` | §19 |
+| I-17 | (preflight) «61 tablas»: el conteo real es 63 (no hay tablas nuevas; fue un error de conteo) | corregido en todos los documentos | [línea base](linea-base-uptex.md) §3 |
 
 ## 41. Trazabilidad requisito → ADR → fase → pruebas → criterio
 
 | Requisito | ADR | Fase | Pruebas | Criterio de aceptación (§35) |
 |-----------|-----|------|---------|-------------------------------|
 | Aislamiento de datos | 01, 07, 08 | F3–F5 | ACT, RIE, INC, AUD, CTL, DOC, UNI, API-01, INT | 1–5 |
-| Membresías y varias organizaciones | 02, 06 | F1 | ACC, CTX, MEM, MULTI | 1 |
+| Membresías y varias organizaciones | 02, 06 | F1 (MULTI y MEM-01/03/05 en la F2) | ACC, CTX, MEM-02, MEM-04, MEM-06, MEM-07; F2: MEM-01, MEM-03, MEM-05, MEM-08, MULTI | 1 |
+| P-8 Relación membresía–rol en dos etapas | 24 | F1 (FK simple, MT-04) → F2 (MT-03, MT-03B) | MEM-06, MEM-07 (F1); MEM-03, MEM-08 (F2) | 13 |
 | Roles por org | 03 | F2 | ROL, R-03 | 1 |
 | Operador separado | 04 | F2, F9 | PLT, ROL-04, SUSG-02 | 1 |
 | P-1 Suspensión | 15 | F2 | SUSM, SUSG | 7 |
 | P-2 Archivos faltantes | 16 | F0, F4, F6 | ANO, EVI, R-02 | 4, 8 |
 | P-3 y P-6 Soporte | 05 | F9 (depende de F2, F5, F7) | SOP | 9 |
+| P-9 Integridad de `accesos_soporte` y baja de usuarios | 25 | F9b (MT-13); regla `RESTRICT` desde la F1 en membresías | SOP-12, SOP-13, SOP-14 | 14 |
+| P-10 APK fuera de prioridades | 20 | todas | R-04 (solo web y PWA) | — |
 | P-4 IP y proxies | 19, 22 | F7 | IP, PRX | 10 |
 | P-5 Un dominio | 17, 23 | F1, F9 | ACC-01 (marca), revisión | 11 |
 | P-7 2FA | 21 | F2 | 2FA, R2FA | 12 |

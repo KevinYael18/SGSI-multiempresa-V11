@@ -11,7 +11,7 @@
 
 **La plataforma NO es multiempresa.** Hoy es una instalación para **una** organización, con configuración dinámica (identidad, marca, módulos, estructura). La última evolución dejó preparados algunos cimientos (`organizaciones`, `organizacion_id` en marca y módulos, un punto único `OrganizacionService::actual()`), pero el **aislamiento de datos no existe** en ninguna capa:
 
-- **59 de 61 tablas** no tienen `organizacion_id` [V]. Solo `organizacion_marcas` y `organizacion_modulos` lo tienen.
+- **61 de 63 tablas** no tienen `organizacion_id` [V]. *(Conteo corregido el 2026-11-26: la versión anterior decía «59 de 61» por un error de conteo; ver [linea-base-uptex.md](linea-base-uptex.md) §3.)* Solo `organizacion_marcas` y `organizacion_modulos` lo tienen.
 - **No hay ningún *global scope* de aislamiento** [V]; el único `booted()` (`ActivityLog`) protege la inmutabilidad, no el aislamiento.
 - **La autorización es por rol global**: `usuarios.rol_id` es único, `roles.nombre` es único global, y `Gate::before` concede todo al rol llamado «Administrador» [V].
 - **Hay mecanismos transversales globales**: caché del dashboard, destinatarios de notificaciones elegidos por rol en toda la base, base de conocimiento de la IA, bitácora, catálogos y estado de los controles ISO [V].
@@ -42,7 +42,7 @@ La implementación sería **incremental en 9 fases**, con UPTex migrada como org
 |----------|-------------|
 | Backend | Laravel 12.72, PHP 8.5.13 (Docker), Sanctum SPA (cookies de sesión, driver `database`), cola `database`, `schedule:work` |
 | Frontend | Vue 3 + Pinia + Vite, SPA servida desde el mismo origen. Stores `auth` y `organizacion`. |
-| Base de datos | MySQL 8.0.46, **61 tablas**, 62 migraciones registradas (46 en el repositorio; 16 provienen de otro código, ver auditorías anteriores) |
+| Base de datos | MySQL 8.0.46, **63 tablas** (corregido el 2026-11-26; antes «61»), 62 migraciones registradas (46 en el repositorio; 16 provienen de otro código, ver auditorías anteriores) |
 | Datos reales de UPTex | 9 usuarios, 71 activos, 15 riesgos, 4 incidentes, 3 auditorías, 2 documentos (3 versiones), 4 evidencias, 93 controles, 537 registros de bitácora, 6 conversaciones de IA con 18 mensajes, 9 análisis de IA, 9 unidades, 6 roles, 38 permisos |
 | Pruebas | Pest: 32 archivos de feature, 283 bloques `it()` (373 ejecuciones con datasets; 373 pasan, 5 omitidas) · Vitest: 127 |
 | Organizaciones | 1 fila (`slug = principal`, UPTex) |
@@ -177,7 +177,7 @@ Categorías: **A** exclusiva de una organización · **B** global compartida · 
 
 | ID | Severidad | Escenario concreto | Evidencia |
 |----|-----------|--------------------|-----------|
-| AIS-01 | **CRÍTICO** | Todas las consultas de dominio son globales: un usuario de A lista, ve, modifica o elimina registros de B | 59/61 tablas sin `organizacion_id`; sin global scopes [V] |
+| AIS-01 | **CRÍTICO** | Todas las consultas de dominio son globales: un usuario de A lista, ve, modifica o elimina registros de B | 61/63 tablas sin `organizacion_id`; sin global scopes [V] |
 | AIS-02 | **CRÍTICO** | IDs secuenciales en riesgos, auditorías, NC, acciones correctivas, laboratorios, edificios, ubicaciones y controles: enumeración trivial por URL | rutas `{auditoria}`, `{no_conformidad}`… sin uuid [V] |
 | AIS-03 | **CRÍTICO** | El estado de implementación de los controles ISO es una sola columna global: A cambia el cumplimiento de B | `controles_iso.estado_implementacion` [V] |
 | AIS-04 | **CRÍTICO** | Archivos en carpetas planas; la descarga autoriza por módulo y rol, no por organización | `putFile('evidencias')` [V] |
