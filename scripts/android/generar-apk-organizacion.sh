@@ -24,8 +24,8 @@ RES="$AND/build/org-res/$PORTAL"; SALIDA="$AND/build/apk-organizaciones"
 CURL=(curl -fsS --max-time 30); [ "${CURL_INSEGURO:-0}" = 1 ] && CURL+=(-k)
 rm -rf "$RES"; mkdir -p "$RES/values" "$SALIDA"
 
-echo "== Marca de «$PORTAL» desde $URL"
-PUBLICA="$("${CURL[@]}" "$URL/api/v1/organizacion/publica?portal=$PORTAL")" || { echo "No existe el portal «$PORTAL» en $URL" >&2; exit 1; }
+echo "== Marca de «${PORTAL}» desde $URL"
+PUBLICA="$("${CURL[@]}" "$URL/api/v1/organizacion/publica?portal=$PORTAL")" || { echo "No existe el portal «${PORTAL}» en $URL" >&2; exit 1; }
 read -r NOMBRE_CORTO NOMBRE < <(printf '%s' "$PUBLICA" | python3 -I -c '
 import json, sys, base64
 d = json.load(sys.stdin)["data"]
@@ -68,7 +68,7 @@ fi
 
 echo "== Compilando (release firmada)"
 (cd "$AND" && ./gradlew -q assembleRelease \
-  -Psgsi.org.slug="$PORTAL" -Psgsi.org.recursos="$RES" -Psgsi.server.url.release="$URL" \
+  -Psgsi.org.slug="$PORTAL" -Psgsi.org.recursos="$RES" -Psgsi.org.nombre="$NOMBRE_CORTO" -Psgsi.server.url.release="$URL" \
   -Psgsi.version.name="$VERSION" -Psgsi.version.code="$CODIGO")
 
 APK="$SALIDA/sgsi-$PORTAL-$VERSION.apk"
@@ -79,4 +79,4 @@ if [ -n "$APKSIGNER" ]; then
 fi
 shasum -a 256 "$APK" | tee "$APK.sha256"
 echo "Listo: $APK"
-echo "Publícala en el panel de plataforma → «$NOMBRE_CORTO» → App Android."
+echo "Publícala en el panel de plataforma → «${NOMBRE_CORTO}» → App Android."

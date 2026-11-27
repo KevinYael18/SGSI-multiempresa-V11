@@ -63,6 +63,8 @@ val orgRecursos = providers.gradleProperty("sgsi.org.recursos").orNull?.trim()?.
 val sufijoPaqueteOrg = orgSlug?.takeIf { it != "principal" }
     ?.replace(Regex("[^a-z0-9]"), "_")?.let { if (it.first().isLetter()) it else "o$it" }?.take(40)?.let { ".$it" } ?: ""
 val portalOrg = orgSlug?.let { "acceso/$it" } ?: ""
+// Nombre visible de la app de la organización (lo pasa el script; sin él, el de la instalación).
+val nombreOrg = providers.gradleProperty("sgsi.org.nombre").orNull?.trim()?.takeIf { it.isNotEmpty() }?.take(30)
 
 android {
     namespace = "com.uptex.sgsi"
@@ -103,7 +105,7 @@ android {
         release {
             buildConfigField("String", "SERVER_URL", "\"$urlRelease\"")
             buildConfigField("boolean", "PERMITE_HTTP_LOCAL", "false")
-            manifestPlaceholders["etiquetaApp"] = "SGSI UPTex"
+            manifestPlaceholders["etiquetaApp"] = nombreOrg ?: "SGSI UPTex"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
