@@ -16,6 +16,17 @@ class InstalacionSoftware extends Pivot
 
     public $incrementing = true;
 
+    /** Multiempresa (INT-02): el UPDATE por id también exige la organización de la fila. */
+    protected function setKeysForSaveQuery($query)
+    {
+        parent::setKeysForSaveQuery($query);
+        if (($org = $this->getOriginal('organizacion_id')) !== null) {
+            $query->where($this->getTable() . '.organizacion_id', '=', $org);
+        }
+
+        return $query;
+    }
+
     protected $casts = [
         'requiere_actualizacion' => 'boolean',
         'fecha_instalacion' => 'date',

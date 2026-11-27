@@ -32,4 +32,4 @@ done
 docker run --rm --network "$ID-net" --entrypoint sh \
   -e APP_ENV=testing -e APP_KEY="$KEY" -e DB_CONNECTION=mysql -e DB_HOST="$ID-mysql" -e DB_PORT=3306 \
   -e DB_DATABASE=sgsi_uptex_testing -e DB_USERNAME=sgsi_test -e DB_PASSWORD="$PW" -e GEMINI_API_KEY= -e MAIL_MAILER=array \
-  -e TZ=America/Mexico_City "$IMG" -c "cp .env.example .env; php artisan config:clear >/dev/null && php -d display_errors=stderr artisan test ${ARGS}"
+  -e TZ=America/Mexico_City -e SGSI_DETECTOR="${SGSI_DETECTOR:-}" "$IMG" -c "cp .env.example .env; php artisan config:clear >/dev/null && php -d display_errors=stderr artisan test ${ARGS}"

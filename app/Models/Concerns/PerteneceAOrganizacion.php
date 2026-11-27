@@ -98,6 +98,37 @@ trait PerteneceAOrganizacion
         return $query;
     }
 
+    /** refresh()/fresh() usan una consulta SIN scopes: se añade la organización del registro. */
+    protected function setKeysForSelectQuery($query)
+    {
+        parent::setKeysForSelectQuery($query);
+        $original = $this->getOriginal('organizacion_id');
+        if ($original !== null) {
+            $query->where($this->getTable() . '.organizacion_id', '=', $original);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Restauración de modelos serializados en un job (SerializesModels): Laravel la
+     * hace SIN scopes. Se limita a la organización activa del job; sin ella, falla
+     * (fail-closed: un job sin organización no lee datos organizacionales).
+     */
+    public function newQueryForRestoration($ids)
+    {
+        $ctx = app(ContextoOrganizacion::class);
+        $query = parent::newQueryForRestoration($ids);
+        if ($ctx->esPlataforma()) {
+            return $query;
+        }
+        $id = $ctx->id() ?? throw new ContextoOrganizacionalRequeridoException('Restauración de ' . $this->getTable() . ' sin organización activa.');
+        $mixto = property_exists($this, 'organizacionMixta') && $this->organizacionMixta === true;
+        $columna = $this->qualifyColumn('organizacion_id');
+
+        return $mixto ? $query->where(fn ($q) => $q->where($columna, $id)->orWhereNull($columna)) : $query->where($columna, $id);
+    }
+
     public function organizacion(): BelongsTo
     {
         return $this->belongsTo(Organizacion::class);

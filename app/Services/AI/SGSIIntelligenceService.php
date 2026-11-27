@@ -87,7 +87,8 @@ final class SGSIIntelligenceService
             fn (string $modulo) => $this->organizacion->moduloActivo($modulo),
             // Los nombres de rol los crea un administrador: se reducen a letras, números y
             // puntuación simple antes de entrar a la instrucción (no pueden inyectar texto).
-            Rol::query()->orderBy('nombre')->limit(15)->pluck('nombre')
+            // Multiempresa (INT-02): solo los roles de la organización activa.
+            Rol::query()->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->exigir()->id)->orderBy('nombre')->limit(15)->pluck('nombre')
                 ->map(fn ($n) => mb_substr(trim((string) preg_replace('/[^\pL\pN ._-]/u', '', (string) $n)), 0, 40))
                 ->filter()->values()->all(),
         );

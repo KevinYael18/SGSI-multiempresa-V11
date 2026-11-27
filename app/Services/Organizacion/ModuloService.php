@@ -87,10 +87,14 @@ class ModuloService
         $estados = $this->estados();
         $def = CatalogoModulos::MODULOS[$clave];
 
+        // Multiempresa (INT-02): solo los registros de ESTA organización (antes contaba los de todas).
+        $orgId = $this->organizaciones->actual()->id;
         $registros = [];
         foreach ($def['datos'] as $tabla) {
             if (Schema::hasTable($tabla)) {
-                $registros[$tabla] = DB::table($tabla)->count();
+                $registros[$tabla] = Schema::hasColumn($tabla, 'organizacion_id')
+                    ? DB::table($tabla)->where('organizacion_id', $orgId)->count()
+                    : 0;
             }
         }
 

@@ -280,3 +280,9 @@ it('INT-01: tras operar en dos organizaciones no hay violaciones de aislamiento'
     expect(Artisan::call('sgsi:verificar-aislamiento', ['--exigir-columnas' => true, '--json' => true]))->toBe(0)
         ->and(\Illuminate\Support\Facades\DB::table('activo_control')->where('activo_id', $this->b['activo']->id)->value('organizacion_id'))->toBe($this->orgB->id);
 });
+
+it('INT-02 (regresión): el impacto de desactivar un módulo cuenta solo los registros propios', function () {
+    $impacto = app(\App\Services\Organizacion\ModuloService::class)->impacto('activos', false);
+    $propios = \App\Models\Activo::query()->count();
+    expect($impacto['datos_conservados']['activos'] ?? null)->toBe($propios);
+});

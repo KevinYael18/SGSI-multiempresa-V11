@@ -126,3 +126,12 @@ it('el límite de la plataforma se aplica a la suma de todas las organizaciones'
 
     mt8En($this->ana, $this->orgA)->postJson('/api/v1/ia/chat', ['mensaje' => '¿Qué es el Anexo A?'])->assertStatus(429);
 });
+
+it('INT-02 (regresión): los nombres de rol de otra organización no entran al prompt', function () {
+    app(ContextoOrganizacion::class)->ejecutarEn($this->orgB, fn () => \App\Models\Rol::query()->create(['nombre' => 'Rol SECRETOB auditor externo']));
+    Http::fake(['generativelanguage.googleapis.com/*' => Http::response(mt8Respuesta('Respuesta.'))]);
+    mt8En($this->ana, $this->orgA)->postJson('/api/v1/ia/chat', ['mensaje' => '¿Qué roles existen en la plataforma?']);
+    foreach (mt8Prompts() as $p) {
+        expect($p)->not->toContain('SECRETOB');
+    }
+});
