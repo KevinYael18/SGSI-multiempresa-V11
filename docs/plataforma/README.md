@@ -22,6 +22,7 @@ Evolución del SGSI UPTex hacia una plataforma que cualquier organización puede
 | [resultados-fases-3-4-5.md](resultados-fases-3-4-5.md) | **Fases 3, 4 y 5 desplegadas (2026-11-27):** infraestructura de aislamiento, migración de datos (MT-06…MT-10) y aislamiento activo de los módulos; barrido API-01, ensayo con humo idéntico y rollback exacto, desviaciones y pendientes |
 | [resultados-fase-6.md](resultados-fase-6.md) | **Fase 6 desplegada (2026-11-27):** archivos privados por organización, foto de perfil privada, migración verificada de los archivos de UPTex (A1–A7 sin cambios, C1 en cuarentena, 0 públicos) |
 | [resultados-fase-7.md](resultados-fase-7.md) | **Fase 7 desplegada (2026-11-27):** IP de origen en la bitácora con purga a 12 meses, proxies de confianza sin `*`, avisos por organización; pruebas CAC/JOB/NOT/IP/PRX |
+| [resultados-fase-8.md](resultados-fase-8.md) | **Fase 8 desplegada (2026-11-27):** IA aislada por organización (IA-01…05) y cuota diaria en tres niveles |
 | [pruebas.md](pruebas.md) | Pruebas ejecutadas, resultados, problemas corregidos y lo que no se probó |
 
 Estado: implementado y probado en local (rama `feature/configurable-sgsi-platform`). **No desplegado** en el servidor de Azure y **sin commit**.
