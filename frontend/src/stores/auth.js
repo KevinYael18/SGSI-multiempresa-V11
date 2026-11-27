@@ -19,6 +19,8 @@ export const useAuthStore = defineStore('auth', {
         // Multiempresa F2: administrador DE LA ORGANIZACIÓN ACTIVA, por clave de sistema
         // (nunca por el nombre visible del rol). Solo para mostrar/ocultar UI.
         esAdministrador: (state) => state.usuario?.rol_clave === 'administrador_organizacion',
+        /** F9a: operador de plataforma (la API lo verifica en cada petición). */
+        esOperador: (state) => Boolean(state.usuario?.es_operador_plataforma),
         /** P-7: su rol exige 2FA y aún no la tiene → solo puede enrolarse. */
         dosFactoresRequerido: (state) => Boolean(state.usuario?.dos_factores_requerido),
     },

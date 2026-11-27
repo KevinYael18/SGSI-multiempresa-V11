@@ -1,0 +1,253 @@
+<template>
+  <div class="plat">
+    <header class="plat__cabecera">
+      <div>
+        <p class="plat__eyebrow">Operador de plataforma</p>
+        <h1>Organizaciones</h1>
+        <p class="plat__intro">Alta, estado y estadísticas agregadas. Aquí nunca se ven registros de una organización: para eso existe el acceso de soporte que ella aprueba.</p>
+      </div>
+      <div class="plat__acciones">
+        <AppButton icono="mas" @click="abrirAlta">Nueva organización</AppButton>
+        <AppButton v-if="tieneOrganizaciones" variante="secundaria" @click="router.push({ name: 'dashboard' })">Ir a mi organización</AppButton>
+        <AppButton variante="fantasma" :cargando="saliendo" @click="salir">Cerrar sesión</AppButton>
+      </div>
+    </header>
+
+    <p v-if="error" class="plat__error" role="alert"><AppIcon name="alerta" :size="18" />{{ error }}</p>
+
+    <section class="plat__lista" aria-label="Organizaciones" :aria-busy="cargando">
+      <p v-if="cargando && !organizaciones.length" class="plat__vacio">Cargando…</p>
+      <article v-for="o in organizaciones" :key="o.uuid" class="org">
+        <div class="org__titulo">
+          <h2>{{ o.nombre }}</h2>
+          <AppBadge :tono="tonoEstado(o.estado)">{{ etiquetaEstado(o.estado) }}</AppBadge>
+          <small v-if="o.principal" class="org__principal">Instalación</small>
+        </div>
+        <p v-if="o.motivo_estado" class="org__motivo">Motivo: {{ o.motivo_estado }}</p>
+        <dl class="org__cifras">
+          <div v-for="(etq, clave) in CIFRAS" :key="clave"><dt>{{ etq }}</dt><dd>{{ formatear(clave, o.estadisticas?.[clave]) }}</dd></div>
+        </dl>
+        <div class="org__botones">
+          <AppButton v-if="['en_configuracion', 'suspendida'].includes(o.estado)" tamano="sm" @click="pedirMotivo(o, 'activar')">Activar</AppButton>
+          <AppButton v-if="o.estado === 'activa' && !o.principal" tamano="sm" variante="secundaria" @click="pedirMotivo(o, 'suspender')">Suspender</AppButton>
+          <AppButton v-if="['en_configuracion', 'suspendida'].includes(o.estado) && !o.principal" tamano="sm" variante="peligro" @click="pedirMotivo(o, 'desactivar')">Desactivar</AppButton>
+          <AppButton tamano="sm" variante="fantasma" @click="abrirAdministradores(o)">Administradores</AppButton>
+        </div>
+      </article>
+    </section>
+
+    <section class="plat__bitacora" aria-label="Bitácora de plataforma">
+      <h2>Bitácora de plataforma</h2>
+      <ul>
+        <li v-for="e in bitacora" :key="e.id">
+          <time :datetime="e.creado_en">{{ fecha(e.creado_en) }}</time>
+          <strong>{{ e.evento || e.accion }}</strong>
+          <span>{{ e.usuario }}</span>
+        </li>
+        <li v-if="!bitacora.length" class="plat__vacio">Sin eventos.</li>
+      </ul>
+    </section>
+
+    <AppModal :abierto="alta.abierto" titulo="Nueva organización" @cerrar="alta.abierto = false">
+      <form class="plat__form" @submit.prevent="crear">
+        <AppInput v-model="alta.nombre" label="Nombre" requerido :error="alta.errores.nombre" />
+        <AppInput v-model="alta.nombre_corto" label="Nombre corto (opcional)" ayuda="Máximo 20 caracteres." :error="alta.errores.nombre_corto" />
+        <p class="plat__nota">Se crea en <strong>configuración</strong> con sus roles, su matriz de riesgo y sus parámetros. Invita después a su primer administrador y actívala.</p>
+      </form>
+      <template #footer>
+        <AppButton variante="fantasma" @click="alta.abierto = false">Cancelar</AppButton>
+        <AppButton :cargando="alta.enviando" @click="crear">Crear</AppButton>
+      </template>
+    </AppModal>
+
+    <AppModal :abierto="motivo.abierto" :titulo="`${etiquetaAccion(motivo.accion)}: ${motivo.org?.nombre ?? ''}`" @cerrar="motivo.abierto = false">
+      <form class="plat__form" @submit.prevent="confirmarEstado">
+        <AppInput v-model="motivo.texto" label="Motivo (queda en la bitácora)" requerido ayuda="Al menos 10 caracteres." :error="motivo.error" />
+        <p v-if="motivo.accion === 'suspender'" class="plat__nota">Sus usuarios pierden el acceso en su siguiente petición. Los datos se conservan.</p>
+      </form>
+      <template #footer>
+        <AppButton variante="fantasma" @click="motivo.abierto = false">Cancelar</AppButton>
+        <AppButton :variante="motivo.accion === 'activar' ? 'primaria' : 'peligro'" :cargando="motivo.enviando" @click="confirmarEstado">{{ etiquetaAccion(motivo.accion) }}</AppButton>
+      </template>
+    </AppModal>
+
+    <AppModal :abierto="admins.abierto" :titulo="`Administradores: ${admins.org?.nombre ?? ''}`" @cerrar="admins.abierto = false">
+      <ul class="plat__admins">
+        <li v-for="a in admins.lista" :key="a.uuid"><strong>{{ a.nombre }}</strong> <span>{{ a.email }}</span> <AppBadge :tono="a.estado === 'activa' ? 'exito' : 'neutral'">{{ a.estado }}</AppBadge></li>
+        <li v-if="!admins.lista.length" class="plat__vacio">Aún no tiene administradores.</li>
+      </ul>
+      <form v-if="!admins.lista.some((a) => a.estado === 'activa')" class="plat__form" @submit.prevent="invitar">
+        <AppInput v-model="admins.email" type="email" label="Correo del primer administrador" requerido :error="admins.error" />
+      </form>
+      <p v-else class="plat__nota">La organización ya tiene un administrador activo: él gestiona sus usuarios.</p>
+      <template #footer>
+        <AppButton variante="fantasma" @click="admins.abierto = false">Cerrar</AppButton>
+        <AppButton v-if="!admins.lista.some((a) => a.estado === 'activa')" :cargando="admins.enviando" @click="invitar">Enviar invitación</AppButton>
+      </template>
+    </AppModal>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import plataformaApi from '../../api/plataforma';
+import AppBadge from '../../components/ui/AppBadge.vue';
+import AppButton from '../../components/ui/AppButton.vue';
+import AppIcon from '../../components/ui/AppIcon.vue';
+import AppInput from '../../components/ui/AppInput.vue';
+import AppModal from '../../components/ui/AppModal.vue';
+import { useAuthStore } from '../../stores/auth';
+import { useOrganizacionStore } from '../../stores/organizacion';
+import { useToastStore } from '../../stores/toast';
+
+/**
+ * Multiempresa F9a (diseño §30): panel del operador de plataforma. Solo
+ * metadatos y conteos; el backend (EsOperadorPlataforma + 2FA) es quien decide.
+ */
+const CIFRAS = { miembros_activos: 'Miembros', activos: 'Activos', riesgos: 'Riesgos', incidentes: 'Incidentes', archivos: 'Archivos', bytes: 'Almacenamiento', tokens_ia_hoy: 'Tokens IA hoy' };
+const ESTADOS = { activa: ['Activa', 'exito'], en_configuracion: ['En configuración', 'signal'], suspendida: ['Suspendida', 'advertencia'], desactivada: ['Desactivada', 'riesgo'], en_baja: ['En baja', 'riesgo'] };
+
+const router = useRouter();
+const auth = useAuthStore();
+const organizacion = useOrganizacionStore();
+const toast = useToastStore();
+
+const organizaciones = ref([]);
+const bitacora = ref([]);
+const cargando = ref(false);
+const saliendo = ref(false);
+const error = ref('');
+const alta = reactive({ abierto: false, nombre: '', nombre_corto: '', errores: {}, enviando: false });
+const motivo = reactive({ abierto: false, org: null, accion: '', texto: '', error: '', enviando: false });
+const admins = reactive({ abierto: false, org: null, lista: [], email: '', error: '', enviando: false });
+const tieneOrganizaciones = computed(() => organizacion.disponibles.length > 0);
+
+const tonoEstado = (e) => ESTADOS[e]?.[1] ?? 'neutral';
+const etiquetaEstado = (e) => ESTADOS[e]?.[0] ?? e;
+const etiquetaAccion = (a) => ({ activar: 'Activar', suspender: 'Suspender', desactivar: 'Desactivar' })[a] ?? a;
+const fecha = (iso) => (iso ? new Date(iso).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '');
+function formatear(clave, valor) {
+    const n = Number(valor ?? 0);
+    if (clave !== 'bytes') return n.toLocaleString('es-MX');
+    if (n < 1024) return `${n} B`;
+    return n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+}
+const errorDe = (e, campo) => e?.response?.data?.error?.details?.[campo]?.[0] ?? '';
+const mensajeDe = (e) => e?.response?.data?.error?.message || e?.message || 'No se pudo completar la operación.';
+
+async function cargar() {
+    cargando.value = true;
+    error.value = '';
+    try {
+        const [orgs, log] = await Promise.all([plataformaApi.organizaciones(), plataformaApi.bitacora()]);
+        organizaciones.value = orgs.data.data;
+        bitacora.value = log.data.data;
+    } catch (e) {
+        error.value = mensajeDe(e);
+    } finally {
+        cargando.value = false;
+    }
+}
+
+function abrirAlta() {
+    Object.assign(alta, { abierto: true, nombre: '', nombre_corto: '', errores: {} });
+}
+async function crear() {
+    alta.enviando = true;
+    alta.errores = {};
+    try {
+        await plataformaApi.crear({ nombre: alta.nombre, nombre_corto: alta.nombre_corto || null });
+        alta.abierto = false;
+        toast.exito('Organización creada en configuración.');
+        await cargar();
+    } catch (e) {
+        alta.errores = { nombre: errorDe(e, 'nombre'), nombre_corto: errorDe(e, 'nombre_corto') };
+        if (!alta.errores.nombre && !alta.errores.nombre_corto) toast.error(mensajeDe(e));
+    } finally {
+        alta.enviando = false;
+    }
+}
+
+function pedirMotivo(org, accion) {
+    Object.assign(motivo, { abierto: true, org, accion, texto: '', error: '' });
+}
+async function confirmarEstado() {
+    motivo.enviando = true;
+    motivo.error = '';
+    try {
+        await plataformaApi.cambiarEstado(motivo.org.uuid, motivo.accion, motivo.texto);
+        motivo.abierto = false;
+        toast.exito('Estado actualizado.');
+        await cargar();
+    } catch (e) {
+        motivo.error = errorDe(e, 'motivo') || errorDe(e, 'accion') || mensajeDe(e);
+    } finally {
+        motivo.enviando = false;
+    }
+}
+
+async function abrirAdministradores(org) {
+    Object.assign(admins, { abierto: true, org, lista: [], email: '', error: '' });
+    try {
+        const { data } = await plataformaApi.organizacion(org.uuid);
+        admins.lista = data.data.administradores ?? [];
+    } catch (e) {
+        admins.error = mensajeDe(e);
+    }
+}
+async function invitar() {
+    admins.enviando = true;
+    admins.error = '';
+    try {
+        await plataformaApi.invitarAdministrador(admins.org.uuid, admins.email);
+        admins.abierto = false;
+        toast.exito('Invitación enviada.');
+    } catch (e) {
+        admins.error = errorDe(e, 'email') || mensajeDe(e);
+    } finally {
+        admins.enviando = false;
+    }
+}
+
+async function salir() {
+    saliendo.value = true;
+    try {
+        await auth.cerrarSesion();
+    } finally {
+        router.replace({ name: 'login' });
+    }
+}
+
+onMounted(cargar);
+</script>
+
+<style scoped>
+.plat { max-width: 1100px; margin: 0 auto; padding: var(--space-6, 24px) var(--space-4, 16px) 64px; display: grid; gap: var(--space-6, 24px); }
+.plat__cabecera { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px); justify-content: space-between; align-items: flex-end; }
+.plat__eyebrow { margin: 0; font-size: var(--text-xs, 12px); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-primary-strong); }
+.plat h1 { margin: 4px 0; }
+.plat__intro { margin: 0; max-width: 60ch; color: var(--text-muted); }
+.plat__acciones { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+.plat__error { display: flex; gap: 8px; align-items: center; color: var(--c-danger, #c8102e); margin: 0; }
+.plat__lista { display: grid; gap: var(--space-4, 16px); grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.plat__vacio { color: var(--text-muted); }
+.org { background: var(--surface, #fff); border: 1px solid var(--border, #e3e7e4); border-radius: 14px; padding: var(--space-4, 16px); display: grid; gap: var(--space-3, 12px); }
+.org__titulo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.org__titulo h2 { margin: 0; font-size: 1.05rem; }
+.org__principal { color: var(--text-muted); font-weight: 600; }
+.org__motivo { margin: 0; font-size: var(--text-sm, 14px); color: var(--text-muted); }
+.org__cifras { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 0; }
+.org__cifras div { background: var(--surface-2, #f4f6f5); border-radius: 10px; padding: 8px 10px; }
+.org__cifras dt { font-size: var(--text-xs, 12px); color: var(--text-muted); }
+.org__cifras dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.org__botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.plat__bitacora h2 { font-size: 1.05rem; }
+.plat__bitacora ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.plat__bitacora li { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm, 14px); border-bottom: 1px solid var(--border, #e3e7e4); padding-bottom: 6px; }
+.plat__bitacora time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.plat__form { display: grid; gap: var(--space-3, 12px); }
+.plat__nota { margin: 0; font-size: var(--text-sm, 14px); color: var(--text-muted); }
+.plat__admins { list-style: none; padding: 0; margin: 0 0 var(--space-3, 12px); display: grid; gap: 6px; }
+.plat__admins li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+</style>

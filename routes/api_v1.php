@@ -96,6 +96,14 @@ Route::prefix('v1')->group(function () {
         Route::prefix('plataforma')->middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\EsOperadorPlataforma::class, 'throttle:60,1'])->group(function () {
             Route::post('/usuarios/{uuid}/suspender', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'suspender'])->whereUuid('uuid');
             Route::post('/usuarios/{uuid}/reactivar', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'reactivar'])->whereUuid('uuid');
+            // F9a (diseño §30): organizaciones, estado, estadísticas agregadas, primer administrador y bitácora.
+            Route::get('/organizaciones', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'index']);
+            Route::post('/organizaciones', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'store']);
+            Route::get('/organizaciones/{uuid}', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'show'])->whereUuid('uuid');
+            Route::post('/organizaciones/{uuid}/{accion}', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'cambiarEstado'])
+                ->whereUuid('uuid')->whereIn('accion', ['activar', 'suspender', 'desactivar']);
+            Route::post('/organizaciones/{uuid}/administradores', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'invitarAdministrador'])->whereUuid('uuid');
+            Route::get('/bitacora', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'bitacora']);
             Route::get('/recuperaciones-2fa', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'index']);
             Route::post('/recuperaciones-2fa/{uuid}/ejecutar', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'ejecutar'])->whereUuid('uuid');
         });

@@ -24,6 +24,8 @@ final class RespuestaSesion
 
         // F2 (P-7): la SPA lleva al enrolamiento si la membresía activa exige 2FA.
         $datos['dos_factores_requerido'] = $activa !== null && $usuario->requiereDosFactores() && !$usuario->tieneDosFactores();
+        // F9a: la SPA muestra el panel de plataforma solo a operadores activos (la API lo exige igualmente).
+        $datos['es_operador_plataforma'] = $usuario->esOperadorPlataforma();
 
         return response()->json(['data' => $datos + app(SelectorOrganizacion::class)->resumen($usuario, $activa)]);
     }

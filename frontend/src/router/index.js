@@ -102,6 +102,13 @@ const routes = [
     { path: '/recuperar-2fa/cancelar', name: 'recuperar-2fa-cancelar', component: () => import('../views/auth/RecuperarDosFactoresView.vue'), meta: { publico: true, sinRedireccion: true } },
     { path: '/invitacion', name: 'invitacion', component: () => import('../views/auth/InvitacionView.vue'), meta: { publico: true, sinRedireccion: true } },
     // Multiempresa F1: elegir la organización activa (o aviso «sin organizaciones»).
+    // Multiempresa F9a: panel del operador de plataforma (sin organización).
+    {
+        path: '/plataforma',
+        name: 'plataforma',
+        component: () => import('../views/plataforma/PlataformaView.vue'),
+        meta: { requiereAuth: true, sinOrganizacion: true, soloOperador: true },
+    },
     // Requiere sesión, pero no una organización ya elegida.
     {
         path: '/seleccionar-organizacion',
@@ -155,6 +162,13 @@ router.beforeEach(async (to) => {
     // la única pantalla útil es el selector; el backend respondería 403 al resto.
     const organizacion = useOrganizacionStore();
     // Multiempresa F2 (P-7): su rol exige 2FA y no la tiene → solo «Mi perfil» (enrolamiento).
+    // F9a: el panel de plataforma solo para operadores; un operador sin organizaciones va a él.
+    if (to.meta.soloOperador) {
+        return auth.esOperador ? true : { name: 'dashboard' };
+    }
+    if (auth.esOperador && organizacion.sinOrganizaciones) {
+        return { name: 'plataforma' };
+    }
     if (auth.dosFactoresRequerido && to.name !== 'perfil') {
         return { name: 'perfil', hash: '#dos-factores' };
     }

@@ -91,6 +91,11 @@
                 <span class="topbar__menu-icono"><AppIcon name="capas" :size="17" /></span>
                 <span class="topbar__menu-texto">Cambiar organización<small>{{ organizacion.activa?.nombre || 'Elige con cuál trabajar' }}</small></span>
               </RouterLink>
+              <!-- Multiempresa F9a: solo operadores de plataforma. -->
+              <RouterLink v-if="auth.esOperador" :to="{ name: 'plataforma' }" class="topbar__menu-item" role="menuitem" @click="cerrarMenu()">
+                <span class="topbar__menu-icono"><AppIcon name="escudo" :size="17" /></span>
+                <span class="topbar__menu-texto">Panel de plataforma<small>Organizaciones y estado</small></span>
+              </RouterLink>
               <button class="topbar__menu-item" role="menuitem" @click="ui.alternarTema($event)">
                 <span class="topbar__menu-icono"><AppIcon :name="ui.tema === 'light' ? 'luna' : 'sol'" :size="17" /></span>
                 <span class="topbar__menu-texto">{{ ui.tema === 'light' ? 'Modo oscuro' : 'Modo claro' }}</span>
