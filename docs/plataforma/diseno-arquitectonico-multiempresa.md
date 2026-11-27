@@ -6,6 +6,7 @@
 | **Proyecto** | SGSI (evolución de SGSI UPTex) — Proyecto de tesis |
 | **Versión** | 1.2 · **Enfoque aprobado** por el responsable del proyecto (2026-11-25) · decisiones P-1…P-7 (2026-11-25) y P-8…P-10 (2026-11-26) incorporadas · **no implementado** |
 | **Fecha** | 2026-11-25 · revisión 1.2: 2026-11-26 |
+| **Cambios de la 1.3 (2026-11-27)** | F2 implementada en local ([resultados](resultados-fase-2.md)): PD-02 resuelta (§39.1); I-18 e I-19 (§40); ADR-26. |
 | **Cambios de la 1.2** | Resultado del [preflight de la F1](preflight-fase-1.md). **P-8 (IF-07, opción A):** la relación membresía–rol es simple en la F1 y pasa a compuesta en la F2 (§11.1, §16, §19, MT-03B). Las invitaciones pasan a la F2. **P-9:** `RESTRICT` en todas las FK de `accesos_soporte` hacia `usuarios`, y procedimiento de baja de usuarios (§30.1.1). **P-10:** la APK sale de las prioridades. Conteo de tablas corregido a 63 ([línea base](linea-base-uptex.md)). MT-12 se separa de MT-13 (`accesos_soporte`). Inconsistencias I-12…I-17 (§40). |
 | **Rama analizada** | `feature/configurable-sgsi-platform` · base `a63eddf` · 103 entradas sin commit (preservadas) |
 | **Documentos relacionados** | [Auditoría previa](auditoria-arquitectura-multiempresa.md) · [Decisiones (ADR)](decisiones-arquitectonicas-multiempresa.md) · [Plan de implementación](plan-implementacion-multiempresa.md) · [Anomalías preexistentes de UPTex](anomalias-preexistentes-uptex.md) · [Línea base de datos](linea-base-uptex.md) · [Preflight de la F1](preflight-fase-1.md) |
@@ -1198,7 +1199,7 @@ El sistema solo se declarará **multiempresa funcional** cuando se cumplan **tod
 | # | Decisión | Propuesta | Necesaria antes de |
 |---|----------|-----------|--------------------|
 | PD-01 | Retención de la IP | 12 meses | F7 |
-| PD-02 | Recuperación de la 2FA del operador si es el único | mínimo 2 operadores (preferido) o comando de consola auditado | F2 |
+| PD-02 | Recuperación de la 2FA del operador si es el único | **Resuelta (2026-11-26): ambas**, mínimo 2 operadores y comando de consola auditado `sgsi:recuperar-2fa-operador` | F2 |
 | PD-03 | Huérfano C1 (foto pública sin referencia) | conservarlo fuera del disco público (cuarentena) sin borrarlo | F6 |
 | PD-04 | Caducidad de una aprobación de soporte no usada | 24 h | F9 |
 | PD-05 | ¿El soporte puede usar la búsqueda global y el dashboard? | sí, si su módulo está autorizado (son lectura) | F9 |
@@ -1225,6 +1226,8 @@ El sistema solo se declarará **multiempresa funcional** cuando se cumplan **tod
 | I-15 | (preflight) `accesos_soporte` aparecía en MT-05 (F1), MT-12 (F2) y F9b | una sola migración, MT-13 en la F9b; MT-12 queda para la 2FA | §19 |
 | I-16 | (preflight) MT-08 (F4) añade `activity_log.acceso_soporte_id`, pero la tabla destino se crea en la F9b | la columna se crea sin FK en MT-08; MT-13 añade la FK `RESTRICT` | §19 |
 | I-17 | (preflight) «61 tablas»: el conteo real es 63 (no hay tablas nuevas; fue un error de conteo) | corregido en todos los documentos | [línea base](linea-base-uptex.md) §3 |
+| I-18 | (F2) Un administrador de B podía cambiar el correo o la contraseña de una identidad que también es miembro de A (escalamiento entre organizaciones) | la identidad solo se edita si la cuenta no pertenece a otras organizaciones | ADR-26 |
+| I-19 | (F2) «Usar un código de recuperación obliga a regenerarlos» no se aplicaba | la sesión queda restringida al perfil hasta regenerar los códigos | ADR-21, [resultados F2](resultados-fase-2.md) §8 |
 
 ## 41. Trazabilidad requisito → ADR → fase → pruebas → criterio
 

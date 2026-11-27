@@ -199,7 +199,7 @@
      - Todo queda en la bitácora de plataforma.
      - **Prohibido:** preguntas de seguridad, envío del secreto o de códigos por correo, restablecimiento inmediato, y que un administrador de org restablezca la 2FA de otra persona (reemplaza el endpoint actual, I-03).
 - **Consecuencias:** tabla `solicitudes_recuperacion_2fa`; columna `organizaciones.politica_2fa`; middleware `ExigirDosFactores`; el operador de plataforma necesita 2FA **antes** de existir como operador (el comando `sgsi:crear-operador` exige una cuenta con 2FA confirmada).
-- **Riesgos:** si el **único** operador pierde su 2FA y sus códigos, no hay quién ejecute la vía 2. Mitigación: al menos **dos** operadores, o un procedimiento de consola documentado (`sgsi:recuperar-2fa-operador`) que exige acceso al servidor y deja registro (pendiente PD-02).
+- **Riesgos:** si el **único** operador pierde su 2FA y sus códigos, no hay quién ejecute la vía 2. Mitigación: al menos **dos** operadores, o un procedimiento de consola documentado (`sgsi:recuperar-2fa-operador`) que exige acceso al servidor y deja registro. **PD-02 resuelta el 2026-11-26: ambas** (mínimo 2 operadores, con aviso de `sgsi:crear-operador`, y el comando de consola como último recurso). Implementado en la F2.
 - **Estado:** Aceptada (diseño) — 2026-11-25.
 
 ## ADR-22 · Proxies de confianza explícitos para obtener la IP real
@@ -243,3 +243,10 @@
 - **Alternativas:** `SET NULL` (descartada: incompatible con el `CHECK` y con la evidencia); `CASCADE` (descartada: borraría registros de auditoría); sin FK (descartada: permitiría referencias colgantes).
 - **Consecuencias:** un borrado físico manual de una identidad referenciada falla (ERROR 1451), que es el comportamiento deseado. Pruebas SOP-12, SOP-13 y SOP-14. Criterio de aceptación 14 del diseño.
 - **Estado:** Aceptada (diseño) — 2026-11-26.
+
+## ADR-26 · La identidad global solo la edita una organización si la cuenta no pertenece a otras (F2)
+- **Contexto:** con identidades globales (ADR-02), el administrador de B podía cambiar el correo o la contraseña de una persona que también es miembro de A. Con eso tomaba el control de su acceso a A: un escalamiento entre organizaciones que el diseño no detallaba (se detectó al implementar la F2).
+- **Decisión:** en `PUT /usuarios/{u}`, el administrador de la organización activa siempre puede cambiar el **rol de la membresía** en su organización. Los datos de la **identidad** (nombre, correo y contraseña) solo los cambia si la cuenta **no** tiene membresías no revocadas en otras organizaciones; si las tiene, responde 422 y la persona los cambia desde «Mi perfil». La suspensión global sigue siendo exclusiva del operador (ADR-15).
+- **Alternativas:** permitir la edición y avisar (descartada: el ataque ya habría ocurrido); que solo el operador edite identidades (descartada por ahora: exige el panel de la F9a).
+- **Consecuencias:** prueba «el administrador de B no puede cambiar el correo ni la contraseña de quien también es miembro de A».
+- **Estado:** Aceptada (implementación F2) — 2026-11-27.

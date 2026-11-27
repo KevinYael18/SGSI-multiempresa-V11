@@ -1,7 +1,7 @@
 # Plan de implementación — Plataforma multiempresa
 
 > Especificación: [diseno-arquitectonico-multiempresa.md](diseno-arquitectonico-multiempresa.md) · Decisiones: [ADR](decisiones-arquitectonicas-multiempresa.md).
-> **Estado: F1 cerrada (2026-11-26); F2 y siguientes no iniciadas.** **Revisión 1.1 (2026-11-25):** diseño aprobado; decisiones P-1…P-7 incorporadas. **Revisión 1.2 (2026-11-26):** resultado del [preflight](preflight-fase-1.md): P-8 (membresía con FK de rol simple en la F1 y compuesta en la F2; invitaciones a la F2), P-9 (`RESTRICT` en `accesos_soporte`; MT-13 en la F9b), P-10 (APK fuera de prioridades), 63 tablas ([línea base](linea-base-uptex.md)). La F1 comienza solo cuando se cumplan los [criterios de inicio](#criterios-para-autorizar-el-inicio-de-la-fase-1).
+> **Estado: F1 cerrada (2026-11-26); F2 implementada en local (2026-11-27, [resultados](resultados-fase-2.md)), pendiente de autorizar su intervención en el entorno activo; F3 y siguientes no iniciadas.** **Revisión 1.1 (2026-11-25):** diseño aprobado; decisiones P-1…P-7 incorporadas. **Revisión 1.2 (2026-11-26):** resultado del [preflight](preflight-fase-1.md): P-8 (membresía con FK de rol simple en la F1 y compuesta en la F2; invitaciones a la F2), P-9 (`RESTRICT` en `accesos_soporte`; MT-13 en la F9b), P-10 (APK fuera de prioridades), 63 tablas ([línea base](linea-base-uptex.md)). La F1 comienza solo cuando se cumplan los [criterios de inicio](#criterios-para-autorizar-el-inicio-de-la-fase-1).
 > **Reglas que aplican a todas las fases:**
 > - sin commit, push ni despliegue sin autorización;
 > - sin dependencias nuevas (todo con Laravel nativo);
@@ -90,6 +90,7 @@ flowchart LR
 Orden dentro de la F2: **MT-02 → MT-03 → MT-03B → MT-05 → MT-12**. MT-03B no se ejecuta si la verificación previa encuentra alguna membresía con un rol de otra organización.
 
 ## F2 · Roles, permisos y operador de plataforma
+- **Estado (2026-11-27):** **implementada y verificada en local** en `feature/multiempresa-f2` ([resultados](resultados-fase-2.md)). No está desplegada en el entorno activo, porque eso requiere una autorización independiente.
 - **Objetivo:** que la autorización dependa de la membresía activa; administrador de plataforma separado.
 - **Requisitos previos:** F1.
 - **Componentes:**
@@ -102,16 +103,16 @@ Orden dentro de la F2: **MT-02 → MT-03 → MT-03B → MT-05 → MT-12**. MT-03
 - **Archivos:** `app/Models/Usuario.php`, `app/Models/Rol.php`, `app/Providers/AuthServiceProvider.php`, `app/Policies/*`, `app/Models/Activo.php` (`visiblePara`), `app/Services/AI/AIAccessControl.php`, `app/Http/Controllers/Api/V1/{RolController,UsuarioController,CatalogoController,DashboardController}.php`, `app/Services/{GestionCuentasService,InventarioService,DashboardService}.php`, `app/Console/Commands/`.
 - **Cambios en BD:** MT-02, MT-03, MT-03B, MT-05, MT-12 (en ese orden).
 - **Riesgos:** bloquear a los administradores de UPTex (4 sin 2FA hoy); escalada de privilegios; único operador sin forma de recuperar su 2FA (PD-02).
-- **Requisito previo adicional:** PD-02 resuelta.
+- **Requisito previo adicional:** PD-02 resuelta. **Resuelta el 2026-11-26:** mínimo 2 operadores, más el comando de consola auditado `sgsi:recuperar-2fa-operador`.
 - **Checklist:**
-  - [ ] Invariante de la F1 verificado **antes** de MT-03: 9 = 9 membresías y `rol_id = usuarios.rol_id`.
-  - [ ] Los 6 roles de UPTex con `organizacion_id = 1` y `clave_sistema` asignada; `role_permission` = 80 filas sin cambios.
-  - [ ] MT-03B: 0 membresías con rol de otra org antes de convertir; FK compuesta presente después; reversión ensayada sobre una copia (MEM-08).
-  - [ ] 0 apariciones de `rol->nombre ===` y `rol?->nombre ===` en `app/` (comprobado con grep en la CI).
-  - [ ] Pruebas ROL-01…04, MEM-01, MEM-03, MEM-04 (con el endpoint de revocación), MEM-05, MEM-08, R-03, PLT-02.
-  - [ ] Pruebas SUSM-01…04, SUSG-01…03, MULTI-01…03.
-  - [ ] Pruebas 2FA-01…06, R2FA-01…05; 2FA-03 sobre una copia de UPTex: los 4 admins pueden enrolarse.
-  - [ ] Aviso a los administradores de UPTex de que deberán activar la 2FA en su siguiente inicio de sesión.
+  - [x] Invariante de la F1 verificado **antes** de MT-03: 9 = 9 membresías y `rol_id = usuarios.rol_id`.
+  - [x] Los 6 roles de UPTex con `organizacion_id = 1` y `clave_sistema` asignada; `role_permission` = 80 filas sin cambios.
+  - [x] MT-03B: 0 membresías con rol de otra org antes de convertir; FK compuesta presente después; reversión ensayada sobre una copia (MEM-08).
+  - [x] 0 apariciones de `rol->nombre ===` y `rol?->nombre ===` en `app/` (comprobado con grep en la CI).
+  - [x] Pruebas ROL-01…04, MEM-01, MEM-03, MEM-04 (con el endpoint de revocación), MEM-05, MEM-08, R-03, PLT-02.
+  - [x] Pruebas SUSM-01…04, SUSG-01…03, MULTI-01…03.
+  - [x] Pruebas 2FA-01…05, R2FA-01…05; 2FA-03 sobre una copia de UPTex: los 3 admins activos (el 4.º está suspendido) pueden enrolarse y recuperan todo. 2FA-06 corresponde a la F9b.
+  - [ ] Aviso a los administradores de UPTex de que deberán activar la 2FA en su siguiente inicio de sesión (**pendiente**: acción del responsable antes de desplegar).
 - **Criterio de aceptación:** los admins de UPTex conservan todas sus capacidades (R-03); un admin de org no supera `plataforma.*`.
 - **Rollback:** restaurar `AuthServiceProvider` y `tienePermiso` anteriores (`usuarios.rol_id` sigue existiendo).
 - **Resultado esperado:** permisos por membresía; operador separado.
@@ -271,7 +272,7 @@ Orden dentro de la F2: **MT-02 → MT-03 → MT-03B → MT-05 → MT-12**. MT-03
 |------|-----------------------------------|
 | F0 | Restauración probada, línea base firmada, ADR aceptadas |
 | F1 | 9 = 9 membresías con el mismo rol que `usuarios`; ACC, CTX, MEM-02/04/06/07 en verde; FK de rol **simple** · **cerrada el 2026-11-26** |
-| F2 | R-03 en verde; 0 comparaciones por nombre de rol; FK de rol **compuesta** (MT-03B) con MEM-03 y MEM-08 en verde; SUSM, SUSG, MULTI, 2FA y R2FA en verde |
+| F2 | R-03 en verde; 0 comparaciones por nombre de rol; FK de rol **compuesta** (MT-03B) con MEM-03 y MEM-08 en verde; SUSM, SUSG, MULTI, 2FA y R2FA en verde · **verificado en local el 2026-11-27** |
 | F3 | Herramientas con pruebas propias |
 | F4 | `verificar-aislamiento` = 0; conteos = línea base; anomalías = A1–A7 exactas |
 | F5 | API-01 al 100 % |

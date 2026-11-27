@@ -18,6 +18,7 @@ Evolución del SGSI UPTex hacia una plataforma que cualquier organización puede
 | [linea-base-uptex.md](linea-base-uptex.md) | Línea base **cuantitativa** de la BD de UPTex antes de migrar (IF-06): 63 tablas con conteos, `CHECKSUM TABLE`, versión y huella del esquema, y criterios de comparación |
 | [preflight-fase-1.md](preflight-fase-1.md) | Verificación de los criterios de inicio de la F1 (IF-04…IF-10), respaldo y restauración probados, y decisiones P-8…P-10 |
 | [resultados-fase-1.md](resultados-fase-1.md) | **Fase 1 cerrada (2026-11-26):** membresías, contexto organizacional y selector; migraciones, pruebas, ensayos sobre copias de UPTex, intervención autorizada en el entorno activo, prueba manual en web y PWA, desviaciones y riesgos que pasan a la F2 |
+| [resultados-fase-2.md](resultados-fase-2.md) | **Fase 2 implementada (local, 2026-11-27):** roles y permisos por organización, membresías (P-1), operador de plataforma, 2FA obligatoria con recuperación asistida (P-7), invitaciones; migraciones y rollback ensayados sobre una copia de UPTex; pendiente la intervención en el entorno activo |
 | [pruebas.md](pruebas.md) | Pruebas ejecutadas, resultados, problemas corregidos y lo que no se probó |
 
 Estado: implementado y probado en local (rama `feature/configurable-sgsi-platform`). **No desplegado** en el servidor de Azure y **sin commit**.
