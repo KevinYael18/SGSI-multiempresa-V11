@@ -32,6 +32,7 @@
       <EstructuraEditor v-else-if="seccion === 'estructura'" :tipos="opciones.tipos_unidad" />
       <ModulosEditor v-else-if="seccion === 'modulos'" />
       <PreferenciasForm v-else-if="seccion === 'preferencias'" :datos="datos" :opciones="opciones" @guardado="datos = $event" />
+      <AccesosSoporteEditor v-else-if="seccion === 'soporte'" />
     </section>
   </div>
 </template>
@@ -48,6 +49,7 @@ import MarcaEditor from '../../components/organizacion/MarcaEditor.vue';
 import EstructuraEditor from '../../components/organizacion/EstructuraEditor.vue';
 import ModulosEditor from '../../components/organizacion/ModulosEditor.vue';
 import PreferenciasForm from '../../components/organizacion/PreferenciasForm.vue';
+import AccesosSoporteEditor from '../../components/organizacion/AccesosSoporteEditor.vue';
 
 const SECCIONES = [
     { clave: 'identidad', etiqueta: 'Identidad', icono: 'escudo' },
@@ -55,6 +57,7 @@ const SECCIONES = [
     { clave: 'estructura', etiqueta: 'Estructura', icono: 'capas' },
     { clave: 'modulos', etiqueta: 'Módulos', icono: 'dashboard' },
     { clave: 'preferencias', etiqueta: 'Preferencias', icono: 'configuracion' },
+    { clave: 'soporte', etiqueta: 'Soporte', icono: 'candado' },
 ];
 
 const route = useRoute();

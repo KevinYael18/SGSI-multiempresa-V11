@@ -31,6 +31,30 @@ final class ContextoOrganizacion
     /** Modo plataforma (F3): sin filtro de organización. Solo dentro de comoPlataforma(). */
     private bool $plataforma = false;
 
+    /** F9b: acceso de soporte vigente (contexto de SOLO LECTURA, sin membresía). */
+    private ?\App\Models\AccesoSoporte $soporte = null;
+
+    /** Contexto de soporte: la organización del acceso, sin membresía (diseño §30.1). */
+    public function establecerSoporte(Organizacion $organizacion, \App\Models\AccesoSoporte $acceso): void
+    {
+        if ((int) $acceso->organizacion_id !== (int) $organizacion->id) {
+            throw new \LogicException('El acceso de soporte no pertenece a la organización del contexto.');
+        }
+        $this->organizacion = $organizacion;
+        $this->membresia = null;
+        $this->soporte = $acceso;
+    }
+
+    public function soporte(): ?\App\Models\AccesoSoporte
+    {
+        return $this->soporte;
+    }
+
+    public function esSoporte(): bool
+    {
+        return $this->soporte !== null;
+    }
+
     public function establecer(Organizacion $organizacion, ?Membresia $membresia = null): void
     {
         if ($membresia !== null && (int) $membresia->organizacion_id !== (int) $organizacion->id) {
@@ -38,6 +62,7 @@ final class ContextoOrganizacion
         }
         $this->organizacion = $organizacion;
         $this->membresia = $membresia;
+        $this->soporte = null;
     }
 
     public function limpiar(): void
@@ -45,6 +70,7 @@ final class ContextoOrganizacion
         $this->organizacion = null;
         $this->membresia = null;
         $this->plataforma = false;
+        $this->soporte = null;
     }
 
     public function tieneContexto(): bool
@@ -86,12 +112,12 @@ final class ContextoOrganizacion
      */
     public function comoPlataforma(callable $fn): mixed
     {
-        [$anterior, $organizacion, $membresia] = [$this->plataforma, $this->organizacion, $this->membresia];
-        [$this->plataforma, $this->organizacion, $this->membresia] = [true, null, null];
+        [$anterior, $organizacion, $membresia, $soporte] = [$this->plataforma, $this->organizacion, $this->membresia, $this->soporte];
+        [$this->plataforma, $this->organizacion, $this->membresia, $this->soporte] = [true, null, null, null];
         try {
             return $fn();
         } finally {
-            [$this->plataforma, $this->organizacion, $this->membresia] = [$anterior, $organizacion, $membresia];
+            [$this->plataforma, $this->organizacion, $this->membresia, $this->soporte] = [$anterior, $organizacion, $membresia, $soporte];
         }
     }
 
@@ -112,13 +138,13 @@ final class ContextoOrganizacion
      */
     public function ejecutarEn(Organizacion $organizacion, callable $fn, ?Membresia $membresia = null): mixed
     {
-        [$anterior, $membresiaAnterior, $plataformaAnterior] = [$this->organizacion, $this->membresia, $this->plataforma];
+        [$anterior, $membresiaAnterior, $plataformaAnterior, $soporteAnterior] = [$this->organizacion, $this->membresia, $this->plataforma, $this->soporte];
         $this->establecer($organizacion, $membresia);
         $this->plataforma = false; // dentro de una organización, siempre filtrado
         try {
             return $fn();
         } finally {
-            [$this->organizacion, $this->membresia, $this->plataforma] = [$anterior, $membresiaAnterior, $plataformaAnterior];
+            [$this->organizacion, $this->membresia, $this->plataforma, $this->soporte] = [$anterior, $membresiaAnterior, $plataformaAnterior, $soporteAnterior];
         }
     }
 }

@@ -46,6 +46,8 @@ class GestionCuentasService
 
             $sesiones = $this->cerrarSesiones($objetivo);
             $tokens = $objetivo->tokens()->delete();
+            // F9b (§30.1.1): una cuenta suspendida no solicita, aprueba ni usa soporte.
+            app(\App\Services\Plataforma\AccesoSoporteService::class)->revocarPorPersona($objetivo->id, null, 'cuenta_suspendida');
 
             Bitacora::registrar('usuarios', $objetivo->id, $administrador->id, 'update', [
                 'evento' => 'cuenta_suspendida',

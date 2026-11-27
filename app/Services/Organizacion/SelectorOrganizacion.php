@@ -134,6 +134,18 @@ class SelectorOrganizacion
      */
     public function resumen(Usuario $usuario, ?Membresia $activa): array
     {
+        // F9b: en un acceso de soporte la organización activa es la del acceso (banner en la SPA).
+        $soporte = app(\App\Support\ContextoOrganizacion::class)->soporte();
+        if ($soporte !== null) {
+            return [
+                'organizacion_activa' => $this->describir($soporte->organizacion),
+                'organizaciones' => [$this->describir($soporte->organizacion)],
+                'requiere_seleccion_organizacion' => false,
+                'sin_organizaciones' => false,
+                'soporte' => ['uuid' => $soporte->uuid, 'expira_en' => $soporte->expira_en?->toIso8601String(),
+                    'modulos' => $soporte->modulos, 'incluye_descargas' => $soporte->incluye_descargas],
+            ];
+        }
         $operables = $usuario->membresiasOperables();
 
         return [

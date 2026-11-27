@@ -5,6 +5,7 @@
       <div v-if="ui.menuMovilAbierto" class="shell__velo" aria-hidden="true" @click="ui.cerrarMenuMovil()" />
     </Transition>
     <div class="shell__main">
+      <BannerSoporte />
       <Topbar />
       <main class="shell__contenido">
         <RouterView v-slot="{ Component, route: rutaActual }">
@@ -33,6 +34,7 @@ import { onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Sidebar from './Sidebar.vue';
 import Topbar from './Topbar.vue';
+import BannerSoporte from './BannerSoporte.vue';
 import BottomNav from './BottomNav.vue';
 import AppToastHost from '../ui/AppToastHost.vue';
 import { useUiStore } from '../../stores/ui';

@@ -36,6 +36,26 @@
       </article>
     </section>
 
+    <section class="plat__soporte" aria-label="Accesos de soporte">
+      <div class="plat__soporte-cabecera">
+        <h2>Accesos de soporte</h2>
+        <AppButton tamano="sm" variante="secundaria" @click="abrirSolicitud">Solicitar acceso</AppButton>
+      </div>
+      <p class="plat__nota">Solo lectura, por módulos, máximo 2 horas y con la aprobación de un administrador de la organización. Una aprobación no usada caduca en 24 horas.</p>
+      <ul class="plat__accesos">
+        <li v-for="a in accesos" :key="a.uuid">
+          <div><strong>{{ a.organizacion_nombre }}</strong> <AppBadge :tono="a.estado === 'activo' ? 'riesgo' : a.estado === 'aprobado' ? 'exito' : 'neutral'">{{ a.estado }}</AppBadge></div>
+          <small>{{ (a.modulos || []).join(', ') }}<template v-if="a.expira_en"> · expira {{ fecha(a.expira_en) }}</template></small>
+          <div class="org__botones">
+            <AppButton v-if="a.estado === 'aprobado'" tamano="sm" :cargando="ocupado === a.uuid" @click="iniciarAcceso(a)">Iniciar</AppButton>
+            <AppButton v-if="a.estado === 'activo'" tamano="sm" @click="irAlAcceso">Continuar</AppButton>
+            <AppButton v-if="['solicitado', 'aprobado', 'activo'].includes(a.estado)" tamano="sm" variante="fantasma" :cargando="ocupado === a.uuid" @click="finalizarAcceso(a)">Finalizar</AppButton>
+          </div>
+        </li>
+        <li v-if="!accesos.length" class="plat__vacio">Sin accesos.</li>
+      </ul>
+    </section>
+
     <section class="plat__bitacora" aria-label="Bitácora de plataforma">
       <h2>Bitácora de plataforma</h2>
       <ul>
@@ -47,6 +67,26 @@
         <li v-if="!bitacora.length" class="plat__vacio">Sin eventos.</li>
       </ul>
     </section>
+
+    <AppModal :abierto="solicitud.abierto" titulo="Solicitar acceso de soporte" @cerrar="solicitud.abierto = false">
+      <form class="plat__form" @submit.prevent="solicitar">
+        <label class="plat__campo">Organización
+          <select v-model="solicitud.organizacion" required>
+            <option v-for="o in organizaciones.filter((x) => x.estado === 'activa')" :key="o.uuid" :value="o.uuid">{{ o.nombre }}</option>
+          </select>
+        </label>
+        <fieldset class="plat__modulos">
+          <legend>Módulos (solo lectura)</legend>
+          <label v-for="(etq, clave) in MODULOS_SOPORTE" :key="clave"><input v-model="solicitud.modulos" type="checkbox" :value="clave" /> {{ etq }}</label>
+        </fieldset>
+        <label class="plat__check"><input v-model="solicitud.incluye_descargas" type="checkbox" /> Incluir descargas y exportaciones</label>
+        <AppInput v-model="solicitud.motivo" label="Motivo" requerido ayuda="Al menos 20 caracteres; lo verá la organización." :error="solicitud.error" />
+      </form>
+      <template #footer>
+        <AppButton variante="fantasma" @click="solicitud.abierto = false">Cancelar</AppButton>
+        <AppButton :cargando="solicitud.enviando" @click="solicitar">Enviar solicitud</AppButton>
+      </template>
+    </AppModal>
 
     <AppModal :abierto="alta.abierto" titulo="Nueva organización" @cerrar="alta.abierto = false">
       <form class="plat__form" @submit.prevent="crear">
@@ -92,6 +132,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import plataformaApi from '../../api/plataforma';
+import soporteApi from '../../api/soporte';
 import AppBadge from '../../components/ui/AppBadge.vue';
 import AppButton from '../../components/ui/AppButton.vue';
 import AppIcon from '../../components/ui/AppIcon.vue';
@@ -106,6 +147,7 @@ import { useToastStore } from '../../stores/toast';
  * metadatos y conteos; el backend (EsOperadorPlataforma + 2FA) es quien decide.
  */
 const CIFRAS = { miembros_activos: 'Miembros', activos: 'Activos', riesgos: 'Riesgos', incidentes: 'Incidentes', archivos: 'Archivos', bytes: 'Almacenamiento', tokens_ia_hoy: 'Tokens IA hoy' };
+const MODULOS_SOPORTE = { activos: 'Activos', inventario: 'Inventario', riesgos: 'Riesgos', incidentes: 'Incidentes', auditorias: 'Auditorías', documentos: 'Documentos', cumplimiento: 'Cumplimiento' };
 const ESTADOS = { activa: ['Activa', 'exito'], en_configuracion: ['En configuración', 'signal'], suspendida: ['Suspendida', 'advertencia'], desactivada: ['Desactivada', 'riesgo'], en_baja: ['En baja', 'riesgo'] };
 
 const router = useRouter();
@@ -121,6 +163,9 @@ const error = ref('');
 const alta = reactive({ abierto: false, nombre: '', nombre_corto: '', errores: {}, enviando: false });
 const motivo = reactive({ abierto: false, org: null, accion: '', texto: '', error: '', enviando: false });
 const admins = reactive({ abierto: false, org: null, lista: [], email: '', error: '', enviando: false });
+const accesos = ref([]);
+const ocupado = ref(null);
+const solicitud = reactive({ abierto: false, organizacion: '', modulos: [], incluye_descargas: false, motivo: '', error: '', enviando: false });
 const tieneOrganizaciones = computed(() => organizacion.disponibles.length > 0);
 
 const tonoEstado = (e) => ESTADOS[e]?.[1] ?? 'neutral';
@@ -140,9 +185,10 @@ async function cargar() {
     cargando.value = true;
     error.value = '';
     try {
-        const [orgs, log] = await Promise.all([plataformaApi.organizaciones(), plataformaApi.bitacora()]);
+        const [orgs, log, sop] = await Promise.all([plataformaApi.organizaciones(), plataformaApi.bitacora(), soporteApi.misAccesos()]);
         organizaciones.value = orgs.data.data;
         bitacora.value = log.data.data;
+        accesos.value = sop.data.data;
     } catch (e) {
         error.value = mensajeDe(e);
     } finally {
@@ -210,6 +256,48 @@ async function invitar() {
     }
 }
 
+function abrirSolicitud() {
+    Object.assign(solicitud, { abierto: true, organizacion: '', modulos: [], incluye_descargas: false, motivo: '', error: '' });
+}
+async function solicitar() {
+    solicitud.enviando = true;
+    solicitud.error = '';
+    try {
+        await soporteApi.solicitar({ organizacion: solicitud.organizacion, modulos: solicitud.modulos, incluye_descargas: solicitud.incluye_descargas, motivo: solicitud.motivo });
+        solicitud.abierto = false;
+        toast.exito('Solicitud enviada a los administradores de la organización.');
+        await cargar();
+    } catch (e) {
+        solicitud.error = errorDe(e, 'motivo') || errorDe(e, 'modulos') || errorDe(e, 'organizacion') || mensajeDe(e);
+    } finally {
+        solicitud.enviando = false;
+    }
+}
+// Al iniciar, la sesión cambia al contexto de soporte: se recarga la app completa.
+const irAlAcceso = () => window.location.assign('/');
+async function iniciarAcceso(a) {
+    ocupado.value = a.uuid;
+    try {
+        await soporteApi.iniciar(a.uuid);
+        irAlAcceso();
+    } catch (e) {
+        toast.error(mensajeDe(e));
+        ocupado.value = null;
+        await cargar();
+    }
+}
+async function finalizarAcceso(a) {
+    ocupado.value = a.uuid;
+    try {
+        await soporteApi.finalizar(a.uuid);
+        await cargar();
+    } catch (e) {
+        toast.error(mensajeDe(e));
+    } finally {
+        ocupado.value = null;
+    }
+}
+
 async function salir() {
     saliendo.value = true;
     try {
@@ -246,6 +334,16 @@ onMounted(cargar);
 .plat__bitacora ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .plat__bitacora li { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm, 14px); border-bottom: 1px solid var(--border, #e3e7e4); padding-bottom: 6px; }
 .plat__bitacora time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.plat__soporte-cabecera { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.plat__soporte h2 { font-size: 1.05rem; margin: 0; }
+.plat__accesos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.plat__accesos li { border: 1px solid var(--border, #e3e7e4); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.plat__accesos small { color: var(--text-muted); }
+.plat__campo { display: grid; gap: 6px; font-weight: 600; font-size: var(--text-sm, 14px); }
+.plat__campo select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border, #d6dbd8); background: var(--surface, #fff); color: inherit; font: inherit; }
+.plat__modulos { border: 1px solid var(--border, #e3e7e4); border-radius: 10px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.plat__modulos legend { font-weight: 600; font-size: var(--text-sm, 14px); padding: 0 4px; }
+.plat__modulos label, .plat__check { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-sm, 14px); }
 .plat__form { display: grid; gap: var(--space-3, 12px); }
 .plat__nota { margin: 0; font-size: var(--text-sm, 14px); color: var(--text-muted); }
 .plat__admins { list-style: none; padding: 0; margin: 0 0 var(--space-3, 12px); display: grid; gap: 6px; }

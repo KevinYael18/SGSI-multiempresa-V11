@@ -34,3 +34,10 @@ Schedule::command('sgsi:purgar-ip-bitacora')
     ->timezone('America/Mexico_City')
     ->name('sgsi:purgar-ip-bitacora')
     ->withoutOverlapping();
+
+// Multiempresa F9b: estados de los accesos de soporte (caducidad de 24 h y expiración; la
+// expiración de 2 h la aplica además cada petición, sin depender de esta tarea).
+Schedule::command('sgsi:accesos-soporte')
+    ->everyFiveMinutes()
+    ->name('sgsi:accesos-soporte')
+    ->withoutOverlapping();

@@ -110,6 +110,9 @@ class MembresiaService
                 'rol_id' => ['antes' => $anterior?->id, 'despues' => $rol->id],
             ]);
 
+            // F9b (§30.1.1): si dejó de ser administradora, sus aprobaciones de soporte caen.
+            app(\App\Services\Plataforma\AccesoSoporteService::class)->revocarPorPersona((int) $membresia->usuario_id, (int) $membresia->organizacion_id, 'aprobador_no_vigente');
+
             return $membresia->fresh('rol');
         });
     }
@@ -174,6 +177,10 @@ class MembresiaService
                 'estado' => ['antes' => $anterior->value, 'despues' => $nuevo->value],
                 'motivo' => $motivo,
             ]);
+            if ($nuevo !== EstadoMembresia::Activa) {
+                // F9b (§30.1.1): sin membresía activa no puede seguir aprobando soporte.
+                app(\App\Services\Plataforma\AccesoSoporteService::class)->revocarPorPersona((int) $membresia->usuario_id, (int) $membresia->organizacion_id, 'aprobador_no_vigente');
+            }
 
             return $membresia->fresh('rol');
         });

@@ -78,7 +78,7 @@ Route::prefix('v1')->group(function () {
         // Multiempresa F1: sesión sin organización exigida (diseño §11.3). Aquí se
         // consulta el contexto (/me), se elige la organización o se cierra la sesión
         // aunque la cuenta pertenezca a varias organizaciones o a ninguna.
-        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\ResolverOrganizacionActiva::class.':opcional'])->group(function () {
+        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\ResolverOrganizacionActiva::class.':opcional', \App\Http\Middleware\RestringirAccesoSoporte::class])->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/contexto/organizacion', [\App\Http\Controllers\Api\V1\ContextoOrganizacionController::class, 'cambiar'])
@@ -104,6 +104,11 @@ Route::prefix('v1')->group(function () {
                 ->whereUuid('uuid')->whereIn('accion', ['activar', 'suspender', 'desactivar']);
             Route::post('/organizaciones/{uuid}/administradores', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'invitarAdministrador'])->whereUuid('uuid');
             Route::get('/bitacora', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'bitacora']);
+            // F9b (diseño §30.1): accesos de soporte del operador.
+            Route::get('/accesos-soporte', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'index']);
+            Route::post('/accesos-soporte', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'store']);
+            Route::post('/accesos-soporte/{uuid}/iniciar', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'iniciar'])->whereUuid('uuid');
+            Route::post('/accesos-soporte/{uuid}/finalizar', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'finalizar'])->whereUuid('uuid');
             Route::get('/recuperaciones-2fa', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'index']);
             Route::post('/recuperaciones-2fa/{uuid}/ejecutar', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'ejecutar'])->whereUuid('uuid');
         });
@@ -114,7 +119,7 @@ Route::prefix('v1')->group(function () {
         // exige una membresía activa en una organización operable, validada en cada
         // petición, y rechaza con 409 una pestaña que esperaba otra organización.
         // ExigirDosFactores (F2, P-7): administradores sin 2FA solo pueden enrolarse.
-        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\ResolverOrganizacionActiva::class, \App\Http\Middleware\ExigirDosFactores::class])->group(function () {
+        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\ResolverOrganizacionActiva::class, \App\Http\Middleware\ExigirDosFactores::class, \App\Http\Middleware\RestringirAccesoSoporte::class])->group(function () {
         // ---- Configuración de la organización (lectura de contexto: cualquier usuario;
         //      todo lo demás: Gate 'gestionar-configuracion' = Administrador) ----
         Route::get('/organizacion/contexto', [OrganizacionController::class, 'contexto']);
@@ -221,6 +226,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/cumplimiento/resumen', [ControlIsoController::class, 'resumen'])->middleware(AsegurarModuloActivo::class . ':cumplimiento');
 
         Route::get('/notificaciones', [NotificacionController::class, 'index']);
+        // F9b: la organización aprueba, rechaza o revoca los accesos de soporte a sus datos.
+        Route::get('/organizacion/accesos-soporte', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'index']);
+        Route::post('/organizacion/accesos-soporte/{uuid}/aprobar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'aprobar'])->whereUuid('uuid')->middleware('throttle:30,1');
+        Route::post('/organizacion/accesos-soporte/{uuid}/rechazar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'rechazar'])->whereUuid('uuid')->middleware('throttle:30,1');
+        Route::post('/organizacion/accesos-soporte/{uuid}/revocar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'revocar'])->whereUuid('uuid')->middleware('throttle:30,1');
         Route::get('/notificaciones/no-leidas/conteo', [NotificacionController::class, 'contarNoLeidas']);
         Route::get('/notificaciones/no-leidas/por-organizacion', [NotificacionController::class, 'resumenOrganizaciones']); // F7 (NOT-02)
         Route::patch('/notificaciones/{notificacion}/leida', [NotificacionController::class, 'marcarLeida']);

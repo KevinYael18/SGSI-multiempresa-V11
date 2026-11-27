@@ -174,9 +174,26 @@ class Usuario extends Authenticatable
      */
     public function tienePermiso(string $clave): bool
     {
+        // F9b: en un acceso de soporte, solo «{módulo}.ver» de los módulos aprobados.
+        $soporte = app(\App\Support\ContextoOrganizacion::class)->soporte();
+        if ($soporte !== null) {
+            return (int) $soporte->solicitado_por === (int) $this->id && in_array($clave, self::permisosDeSoporte($soporte), true);
+        }
+
         $membresia = $this->membresiaActiva();
 
         return $membresia !== null && $membresia->estaActiva() && in_array($clave, $membresia->clavesPermisos(), true);
+    }
+
+    /** Permisos sintetizados de un acceso de soporte (solo lectura; PD-05: dashboard). @return list<string> */
+    public static function permisosDeSoporte(\App\Models\AccesoSoporte $acceso): array
+    {
+        $permisos = ['dashboard.ver'];
+        foreach ((array) $acceso->modulos as $modulo) {
+            $permisos[] = ($modulo === 'inventario' ? 'activos' : $modulo) . '.ver';
+        }
+
+        return array_values(array_unique($permisos));
     }
 
     public function bloqueado(): bool

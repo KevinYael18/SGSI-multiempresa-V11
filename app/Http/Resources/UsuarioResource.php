@@ -14,20 +14,23 @@ class UsuarioResource extends JsonResource
         // Multiempresa F2: rol y permisos de la MEMBRESÍA de esta persona en la
         // organización activa (nunca el rol heredado de usuarios.rol_id). Sin
         // contexto organizacional (p. ej. falta elegir organización): sin rol.
-        $organizacionId = app(\App\Support\ContextoOrganizacion::class)->id();
-        $membresia = $this->resource->membresiaEn($organizacionId);
+        $contexto = app(\App\Support\ContextoOrganizacion::class);
+        $organizacionId = $contexto->id();
+        $soporte = $contexto->soporte();
+        $membresia = $soporte !== null ? null : $this->resource->membresiaEn($organizacionId);
         $rol = $membresia?->rol;
 
         return [
             'uuid' => $this->uuid,
             'nombre' => $this->nombre,
             'email' => $this->email,
-            'rol' => $rol?->nombre,
-            'rol_clave' => $rol?->clave_sistema,
+            'rol' => $soporte !== null ? 'Soporte de plataforma (solo lectura)' : $rol?->nombre,
+            'rol_clave' => $soporte !== null ? 'soporte' : $rol?->clave_sistema,
             'rol_id' => $rol?->id,
             // Usado por el frontend SOLO para mostrar/ocultar UI (nunca para
             // autorizar de verdad — eso vive en las Policies del backend).
-            'permisos' => $membresia?->estaActiva() ? $membresia->clavesPermisos() : [],
+            'permisos' => $soporte !== null ? \App\Models\Usuario::permisosDeSoporte($soporte)
+                : ($membresia?->estaActiva() ? $membresia->clavesPermisos() : []),
             'estado' => $this->estado->value,
             'estado_membresia' => $membresia?->estado?->value,
             'ultimo_acceso' => $this->ultimo_acceso?->toIso8601String(),

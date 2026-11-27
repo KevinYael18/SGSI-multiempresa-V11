@@ -28,6 +28,7 @@ export const useOrganizacionStore = defineStore('organizacion', {
         disponibles: [],
         requiereSeleccion: false,
         sinOrganizaciones: false,
+        soporte: null,
     }),
     getters: {
         nombreCorto: (s) => s.publica?.nombre_corto || NOMBRE_INICIAL,
@@ -73,6 +74,8 @@ export const useOrganizacionStore = defineStore('organizacion', {
             this.disponibles = Array.isArray(datos?.organizaciones) ? datos.organizaciones : [];
             this.requiereSeleccion = Boolean(datos?.requiere_seleccion_organizacion);
             this.sinOrganizaciones = Boolean(datos?.sin_organizaciones);
+            // F9b: acceso de soporte vigente (banner permanente; solo lectura).
+            this.soporte = datos?.soporte ?? null;
             fijarOrganizacionEsperada(this.activa?.uuid ?? null);
         },
         /**
