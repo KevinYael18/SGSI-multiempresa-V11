@@ -178,8 +178,9 @@ it('ANO-05: es idempotente; --simular no cambia nada', function () {
     expect(mt6Migrar(['--simular' => true])['por_trasladar'])->toBe(1)->and($ev->fresh()->path_storage)->toBe('evidencias/b1.png');
 
     mt6Migrar();
-    $r = mt6Migrar();
-    expect($r['trasladados'])->toBe(0)->and($r['ya_en_prefijo'])->toBe(1)->and(DB::table('migracion_archivos')->count())->toBe(1);
+    $r = mt6Migrar(); // el original conservado (evidencias/b1.png) no cuenta como huérfano
+    expect($r['codigo'])->toBe(0)->and($r['violaciones'])->toBe([])
+        ->and($r['trasladados'])->toBe(0)->and($r['ya_en_prefijo'])->toBe(1)->and(DB::table('migracion_archivos')->count())->toBe(1);
 });
 
 it('ANO-06: --revertir restablece rutas y archivos públicos desde la tabla de equivalencias', function () {

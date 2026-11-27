@@ -100,7 +100,9 @@ class MigrarArchivosOrganizacionCommand extends Command
     {
         $plan = [];
         $organizaciones = Organizacion::query()->get()->keyBy('id');
-        $referenciadosPrivados = [];
+        // Los originales conservados de traslados anteriores no son huérfanos (rollback).
+        $referenciadosPrivados = DB::table('migracion_archivos')->where('disco_origen', 'privado')
+            ->pluck('ruta_origen')->mapWithKeys(fn ($r) => [$r => true])->all();
 
         foreach ([['evidencia', Evidencia::class], ['documento_version', DocumentoVersion::class]] as [$tipo, $clase]) {
             foreach ($clase::query()->orderBy('id')->get() as $registro) {
