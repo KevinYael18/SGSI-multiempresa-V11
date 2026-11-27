@@ -57,6 +57,10 @@ Route::prefix('v1')->group(function () {
            ->middleware('throttle:recuperacion-restablecer');
         Route::post('/restablecer-password/validar', [AuthController::class, 'validarTokenRecuperacion'])
            ->middleware('throttle:recuperacion-validar');
+        // F2 (MT-05): invitaciones, pasos públicos de la persona invitada (token en el cuerpo).
+        Route::post('/invitaciones/consultar', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'consultar'])->middleware('throttle:recuperacion-validar');
+        Route::post('/invitaciones/registrar', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'registrar'])
+           ->middleware(['throttle:recuperacion-restablecer', \Illuminate\Session\Middleware\StartSession::class]);
         // F2 (P-7 / ADR-21): recuperación ASISTIDA de la 2FA, pasos públicos de la persona.
         Route::post('/recuperacion-2fa', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresController::class, 'solicitar'])
            ->middleware('throttle:recuperacion-solicitar');
@@ -79,6 +83,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/contexto/organizacion', [\App\Http\Controllers\Api\V1\ContextoOrganizacionController::class, 'cambiar'])
                 ->middleware('throttle:30,1');
+            // F2 (MT-05): aceptar una invitación (puede no tener aún organización activa).
+            Route::post('/invitaciones/aceptar', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'aceptar'])->middleware('throttle:30,1');
         });
 
         // Multiempresa F2 (ADR-04): plataforma. Solo operadores activos con 2FA; sin
@@ -284,6 +290,10 @@ Route::prefix('v1')->group(function () {
         Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update']);
         Route::patch('/usuarios/{usuario}/suspender', [UsuarioController::class, 'suspender']);
         Route::patch('/usuarios/{usuario}/revocar', [UsuarioController::class, 'revocar']);
+        // F2 (MT-05): invitaciones de la organización activa.
+        Route::get('/organizacion/invitaciones', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'index']);
+        Route::post('/organizacion/invitaciones', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'store'])->middleware('throttle:30,1');
+        Route::delete('/organizacion/invitaciones/{uuid}', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'destroy'])->whereUuid('uuid');
         // F2 (ADR-21): atestación de recuperaciones de 2FA por el administrador de la organización.
         Route::get('/organizacion/recuperaciones-2fa', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresOrganizacionController::class, 'index']);
         Route::post('/organizacion/recuperaciones-2fa/{uuid}/atestiguar', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresOrganizacionController::class, 'atestiguar'])->whereUuid('uuid');

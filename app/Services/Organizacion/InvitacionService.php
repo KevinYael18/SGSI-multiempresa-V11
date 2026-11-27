@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Organizacion;
+
+use App\Enums\EstadoMembresia;
+use App\Enums\EstadoUsuario;
+use App\Models\Invitacion;
+use App\Models\Membresia;
+use App\Models\Organizacion;
+use App\Models\Rol;
+use App\Models\Usuario;
+use App\Notifications\InvitacionOrganizacionNotification;
+use App\Support\Bitacora;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Invitaciones a una organización (multiempresa F2, MT-05, diseño §11.2, MEM-01).
+ *
+ * - La respuesta al invitar es SIEMPRE la misma: no revela si la cuenta existe
+ *   ni si ya es miembro.
+ * - El rol debe ser de la organización (servicio + FK compuesta).
+ * - Aceptar exige el MISMO correo: sesión iniciada con esa cuenta, o crear la
+ *   cuenta si no existe. Volver a invitar a una persona revocada reactiva la
+ *   MISMA fila de membresía.
+ */
+class InvitacionService
+{
+    public function __construct(private readonly MembresiaService $membresias)
+    {
+    }
+
+    public function invitar(Organizacion $organizacion, string $email, Rol $rol, Usuario $actor): void
+    {
+        if ((int) $rol->organizacion_id !== (int) $organizacion->id) {
+            throw ValidationException::withMessages(['rol_id' => 'El rol seleccionado no pertenece a esta organización.']);
+        }
+        $email = mb_strtolower(trim($email));
+
+        DB::transaction(function () use ($organizacion, $email, $rol, $actor) {
+            $existente = Usuario::query()->where('email', $email)->first();
+            $yaEsMiembro = $existente !== null && Membresia::query()->where('organizacion_id', $organizacion->id)
+                ->where('usuario_id', $existente->id)->where('estado', EstadoMembresia::Activa->value)->exists();
+            if ($yaEsMiembro) {
+                return; // misma respuesta para quien invita; no se envía nada
+            }
+            // Una sola invitación vigente por correo y organización: las anteriores se revocan.
+            Invitacion::query()->where('organizacion_id', $organizacion->id)->where('email', $email)
+                ->whereNull('aceptada_en')->whereNull('revocada_en')
+                ->update(['revocada_en' => now(), 'revocada_por' => $actor->id]);
+
+            $token = bin2hex(random_bytes(40));
+            $invitacion = Invitacion::query()->create([
+                'organizacion_id' => $organizacion->id, 'email' => $email, 'rol_id' => $rol->id,
+                'token_hash' => hash('sha256', $token), 'expira_en' => now()->addDays(Invitacion::DIAS_VIGENCIA),
+                'creada_por' => $actor->id,
+            ]);
+            Bitacora::registrar('organizaciones', $organizacion->id, $actor->id, 'update', [
+                'evento' => 'invitacion_creada', 'invitacion' => $invitacion->uuid, 'rol_id' => $rol->id,
+            ]);
+            Notification::route('mail', $email)->notify(new InvitacionOrganizacionNotification($token, $organizacion->nombre, $rol->nombre));
+        });
+    }
+
+    public function revocar(Invitacion $invitacion, Usuario $actor): void
+    {
+        if (!$invitacion->vigente()) {
+            return;
+        }
+        $invitacion->forceFill(['revocada_en' => now(), 'revocada_por' => $actor->id])->save();
+        Bitacora::registrar('organizaciones', (int) $invitacion->organizacion_id, $actor->id, 'update', [
+            'evento' => 'invitacion_revocada', 'invitacion' => $invitacion->uuid,
+        ]);
+    }
+
+    /** Invitación vigente a partir del token del correo, o excepción genérica. */
+    public function porToken(string $token): Invitacion
+    {
+        $invitacion = Invitacion::query()->with(['organizacion', 'rol'])->where('token_hash', hash('sha256', $token))->first();
+        if ($invitacion === null || !$invitacion->vigente() || !$invitacion->organizacion?->esOperable()) {
+            throw ValidationException::withMessages(['token' => 'La invitación no es válida, ya se usó, se revocó o venció.']);
+        }
+
+        return $invitacion;
+    }
+
+    /** Aceptación con la sesión de la MISMA cuenta a la que se invitó. */
+    public function aceptar(string $token, Usuario $usuario): Membresia
+    {
+        return DB::transaction(function () use ($token, $usuario) {
+            $invitacion = $this->porToken($token);
+            if (mb_strtolower($usuario->email) !== $invitacion->email) {
+                throw ValidationException::withMessages(['token' => 'Esta invitación es para otro correo. Inicia sesión con la cuenta invitada.']);
+            }
+
+            return $this->completar($invitacion, $usuario);
+        });
+    }
+
+    /** Aceptación creando la cuenta, solo si el correo invitado aún no tiene cuenta. */
+    public function registrarYAceptar(string $token, string $nombre, string $password): Usuario
+    {
+        return DB::transaction(function () use ($token, $nombre, $password) {
+            $invitacion = $this->porToken($token);
+            if (Usuario::withTrashed()->where('email', $invitacion->email)->exists()) {
+                throw ValidationException::withMessages(['token' => 'Ya existe una cuenta con este correo: inicia sesión para aceptar la invitación.']);
+            }
+            $usuario = Usuario::query()->create([
+                'nombre' => $nombre, 'email' => $invitacion->email, 'password_hash' => Hash::make($password),
+                'rol_id' => $invitacion->rol_id, 'estado' => EstadoUsuario::Activo->value,
+            ]);
+            $this->completar($invitacion, $usuario);
+
+            return $usuario;
+        });
+    }
+
+    private function completar(Invitacion $invitacion, Usuario $usuario): Membresia
+    {
+        $existente = Membresia::query()->where('organizacion_id', $invitacion->organizacion_id)->where('usuario_id', $usuario->id)->lockForUpdate()->first();
+        if ($existente !== null) {
+            // Se reactiva la MISMA fila (sin duplicados); el rol es el de la invitación.
+            $membresia = $this->membresias->reactivarPorInvitacion($existente, $invitacion->rol);
+        } else {
+            $membresia = $this->membresias->crear($usuario, $invitacion->organizacion, $invitacion->rol);
+        }
+        $invitacion->forceFill(['aceptada_en' => now(), 'aceptada_por' => $usuario->id])->save();
+        Bitacora::registrar('organizaciones', (int) $invitacion->organizacion_id, $usuario->id, 'update', [
+            'evento' => 'invitacion_aceptada', 'invitacion' => $invitacion->uuid, 'membresia_reactivada' => $existente !== null,
+        ]);
+
+        return $membresia;
+    }
+}

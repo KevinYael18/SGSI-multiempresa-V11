@@ -71,6 +71,25 @@ class MembresiaService
         });
     }
 
+    /**
+     * Aceptación de una invitación por alguien que ya tuvo membresía (p. ej.
+     * revocada): se reactiva la MISMA fila con el rol invitado (diseño §11.1).
+     */
+    public function reactivarPorInvitacion(Membresia $membresia, Rol $rol): Membresia
+    {
+        $this->exigirRolDe($rol, (int) $membresia->organizacion_id);
+
+        return DB::transaction(function () use ($membresia, $rol) {
+            $membresia->forceFill([
+                'rol_id' => $rol->id, 'estado' => EstadoMembresia::Activa, 'activada_en' => now(),
+                'suspendida_en' => null, 'suspendida_por' => null, 'revocada_en' => null, 'revocada_por' => null, 'motivo' => null,
+            ])->save();
+            $this->reflejarRolHeredado($membresia);
+
+            return $membresia;
+        });
+    }
+
     public function cambiarRol(Membresia $membresia, Rol $rol, Usuario $actor): Membresia
     {
         $this->exigirRolDe($rol, (int) $membresia->organizacion_id);
