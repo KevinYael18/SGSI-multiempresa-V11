@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Exceptions\AutorizacionInsuficienteException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmarPasswordRequest;
-use App\Http\Resources\UsuarioResource;
 use App\Http\Responses\ApiResponse;
-use App\Models\Usuario;
 use App\Services\DosFactoresService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,6 +46,10 @@ class DosFactoresController extends Controller
     public function regenerarCodigos(ConfirmarPasswordRequest $request): JsonResponse
     {
         $codigos = $this->dosFactores->regenerarCodigosRecuperacion($request->user());
+        // R2FA-01: con códigos nuevos se levanta la restricción tras usar uno de recuperación.
+        if ($request->hasSession()) {
+            $request->session()->forget(\App\Http\Middleware\ExigirDosFactores::SESION_REGENERAR_CODIGOS);
+        }
 
         return response()->json(['data' => ['codigos_recuperacion' => $codigos]]);
     }
@@ -56,23 +57,12 @@ class DosFactoresController extends Controller
     #[OA\Post(path: '/api/v1/perfil/2fa/desactivar', tags: ['Perfil'], summary: 'Desactiva el 2FA de la cuenta propia (pide la contraseña)')]
     public function desactivar(ConfirmarPasswordRequest $request): JsonResponse
     {
+        // F2 (P-7): quien está obligado a tener 2FA no puede desactivarla.
+        if ($request->user()->requiereDosFactores()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['password' => 'Tu rol en esta organización exige la verificación en dos pasos: no puedes desactivarla.']);
+        }
         $this->dosFactores->desactivar($request->user(), $request->user());
 
         return ApiResponse::mensaje('La verificación en dos pasos se desactivó.');
-    }
-
-    #[OA\Patch(path: '/api/v1/usuarios/{usuario}/2fa/restablecer', tags: ['Usuarios'], summary: 'Quita el 2FA de otro usuario (celular perdido)')]
-    public function restablecer(Request $request, Usuario $usuario): JsonResponse
-    {
-        // Gate::before deja pasar a cualquier Administrador; sin este freno, quien
-        // tomara una sesión de administrador podría quitarse el 2FA sin contraseña.
-        if ($request->user()->id === $usuario->id) {
-            throw new AutorizacionInsuficienteException('restablecer tu propio 2FA (hazlo desde «Mi perfil»)');
-        }
-        $this->authorize('update', $usuario);
-
-        $this->dosFactores->desactivar($usuario, $request->user());
-
-        return ApiResponse::item(new UsuarioResource($usuario->fresh()->load('rol.permisos')));
     }
 }

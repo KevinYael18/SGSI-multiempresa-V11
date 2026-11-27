@@ -22,6 +22,9 @@ final class RespuestaSesion
     {
         $datos = (new UsuarioResource($usuario->load('rol.permisos')))->resolve($request);
 
+        // F2 (P-7): la SPA lleva al enrolamiento si la membresía activa exige 2FA.
+        $datos['dos_factores_requerido'] = $activa !== null && $usuario->requiereDosFactores() && !$usuario->tieneDosFactores();
+
         return response()->json(['data' => $datos + app(SelectorOrganizacion::class)->resumen($usuario, $activa)]);
     }
 }

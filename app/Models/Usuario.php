@@ -124,6 +124,24 @@ class Usuario extends Authenticatable
         return OperadorPlataforma::query()->where('usuario_id', $this->id)->where('activo', true)->exists();
     }
 
+    /**
+     * ¿Esta persona está OBLIGADA a tener 2FA en la organización activa?
+     * (P-7 / ADR-21): administradores siempre; todos si la organización tiene
+     * `politica_2fa = todos`. Los operadores se controlan en EsOperadorPlataforma.
+     */
+    public function requiereDosFactores(): bool
+    {
+        $membresia = $this->membresiaActiva();
+        if ($membresia === null || !$membresia->estaActiva()) {
+            return false;
+        }
+        if ($membresia->rol?->esAdministrador()) {
+            return true;
+        }
+
+        return ($membresia->organizacion?->politica_2fa ?? 'administradores') === 'todos';
+    }
+
     public function esAdministradorDeOrganizacion(): bool
     {
         return $this->tieneRolSistema(\App\Support\Roles\PlantillasRoles::ADMINISTRADOR);

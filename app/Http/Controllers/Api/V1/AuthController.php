@@ -116,8 +116,16 @@ class AuthController extends Controller
         }
 
         $request->session()->forget(self::SESION_2FA);
+        $usoCodigoRecuperacion = !empty($datos['codigo_recuperacion']);
 
-        return $this->completarInicioSesion($request, $usuario);
+        $respuesta = $this->completarInicioSesion($request, $usuario);
+        // R2FA-01 (F2): tras entrar con un código de recuperación la sesión queda
+        // restringida al perfil hasta generar códigos nuevos (ExigirDosFactores).
+        if ($usoCodigoRecuperacion) {
+            $request->session()->put(\App\Http\Middleware\ExigirDosFactores::SESION_REGENERAR_CODIGOS, true);
+        }
+
+        return $respuesta;
     }
 
     /** @param array{id:int, expira:int, intentos:int} $pendiente */

@@ -21,6 +21,8 @@ beforeEach(function () {
     $this->rolAdmin = Rol::factory()->create(['nombre' => 'Administrador']);
     $this->rolAuditor = Rol::factory()->create(['nombre' => 'Auditor']);
     $this->admin = Usuario::factory()->create(['rol_id' => $this->rolAdmin->id, 'password_hash' => Hash::make(CLAVE_2FA)]);
+    // F2: la fábrica da 2FA a los administradores (P-7); estas pruebas parten de un admin sin 2FA.
+    $this->admin->forceFill(['two_factor_secret' => null, 'two_factor_confirmado_at' => null])->save();
     $this->usuario = Usuario::factory()->create([
         'rol_id' => $this->rolAuditor->id,
         'email' => 'auditor@uptex.edu.mx',
@@ -262,36 +264,25 @@ it('regenera los códigos de recuperación e invalida los anteriores', function 
     expect($nuevos)->toHaveCount(8)->and(array_intersect($nuevos, $anteriores))->toBeEmpty();
 });
 
-// ---------------------------------------------------------------- Restablecimiento por administrador
+// ---------------------------------------------------------------- Restablecimiento por administrador (retirado)
+// Multiempresa F2 (P-7, I-03, R2FA-04): un administrador de organización ya NO
+// restablece la 2FA de otra persona (es una identidad global). La ruta se
+// retiró; la recuperación es asistida (correo + atestación + 24 h + operador).
 
-it('un administrador puede restablecer el 2FA de otro usuario (p. ej. celular perdido)', function () {
+it('R2FA-04: la ruta de restablecimiento de la 2FA por un administrador está retirada', function () {
     activarDosFactores($this->usuario);
 
-    $this->actingAs($this->admin)
-        ->patchJson("/api/v1/usuarios/{$this->usuario->uuid}/2fa/restablecer")
-        ->assertOk()
-        ->assertJsonPath('data.dos_factores', false);
+    $respuesta = $this->actingAs($this->admin)->patchJson("/api/v1/usuarios/{$this->usuario->uuid}/2fa/restablecer");
 
-    expect($this->usuario->fresh()->tieneDosFactores())->toBeFalse()
-        ->and(eventoEnBitacora($this->usuario, '2fa_restablecido_por_administrador'))->toBe(1);
+    expect($respuesta->status())->toBeIn([404, 405])
+        ->and($this->usuario->fresh()->tieneDosFactores())->toBeTrue()
+        ->and(eventoEnBitacora($this->usuario, '2fa_restablecido_por_administrador'))->toBe(0);
 });
 
-it('un usuario sin permiso no puede restablecer el 2FA de otro', function () {
+it('R2FA-04: nadie puede quitarse ni quitar la 2FA por la antigua ruta de administración', function () {
     activarDosFactores($this->admin);
 
-    $this->actingAs($this->usuario)
-        ->patchJson("/api/v1/usuarios/{$this->admin->uuid}/2fa/restablecer")
-        ->assertForbidden();
+    $respuesta = $this->actingAs($this->admin->fresh())->patchJson("/api/v1/usuarios/{$this->admin->uuid}/2fa/restablecer");
 
-    expect($this->admin->fresh()->tieneDosFactores())->toBeTrue();
-});
-
-it('un administrador no puede quitarse su propio 2FA sin contraseña por la ruta de administración', function () {
-    activarDosFactores($this->admin);
-
-    $this->actingAs($this->admin->fresh())
-        ->patchJson("/api/v1/usuarios/{$this->admin->uuid}/2fa/restablecer")
-        ->assertForbidden();
-
-    expect($this->admin->fresh()->tieneDosFactores())->toBeTrue();
+    expect($respuesta->status())->toBeIn([404, 405])->and($this->admin->fresh()->tieneDosFactores())->toBeTrue();
 });

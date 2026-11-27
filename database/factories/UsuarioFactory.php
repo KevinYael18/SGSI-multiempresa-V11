@@ -40,6 +40,11 @@ class UsuarioFactory extends Factory
             if (($usuario->estado?->value ?? $usuario->estado) === 'suspendido') {
                 $membresia->forceFill(['estado' => \App\Enums\EstadoMembresia::Suspendida])->save();
             }
+            // F2 (P-7 / ADR-21): un administrador de organización que opera tiene la 2FA
+            // confirmada. Las pruebas del enrolamiento la quitan explícitamente.
+            if ($rol->esAdministrador() && $usuario->two_factor_confirmado_at === null) {
+                $usuario->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmado_at' => now()])->saveQuietly();
+            }
         });
     }
 }

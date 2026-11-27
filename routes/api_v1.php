@@ -57,6 +57,13 @@ Route::prefix('v1')->group(function () {
            ->middleware('throttle:recuperacion-restablecer');
         Route::post('/restablecer-password/validar', [AuthController::class, 'validarTokenRecuperacion'])
            ->middleware('throttle:recuperacion-validar');
+        // F2 (P-7 / ADR-21): recuperación ASISTIDA de la 2FA, pasos públicos de la persona.
+        Route::post('/recuperacion-2fa', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresController::class, 'solicitar'])
+           ->middleware('throttle:recuperacion-solicitar');
+        Route::post('/recuperacion-2fa/confirmar', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresController::class, 'confirmar'])
+           ->middleware('throttle:recuperacion-validar');
+        Route::post('/recuperacion-2fa/cancelar', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresController::class, 'cancelar'])
+           ->middleware('throttle:recuperacion-validar');
         Route::post('/login', [AuthController::class, 'login'])
            ->middleware(['throttle:10,1', \Illuminate\Session\Middleware\StartSession::class]);
         // Segundo paso (2FA): además del límite por IP, el controlador anula el
@@ -79,6 +86,8 @@ Route::prefix('v1')->group(function () {
         Route::prefix('plataforma')->middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\EsOperadorPlataforma::class, 'throttle:60,1'])->group(function () {
             Route::post('/usuarios/{uuid}/suspender', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'suspender'])->whereUuid('uuid');
             Route::post('/usuarios/{uuid}/reactivar', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'reactivar'])->whereUuid('uuid');
+            Route::get('/recuperaciones-2fa', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'index']);
+            Route::post('/recuperaciones-2fa/{uuid}/ejecutar', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'ejecutar'])->whereUuid('uuid');
         });
 
         // AsegurarCuentaActiva: una cuenta suspendida pierde el acceso en su
@@ -86,7 +95,8 @@ Route::prefix('v1')->group(function () {
         // ResolverOrganizacionActiva (multiempresa F1, ADR-06): toda ruta de negocio
         // exige una membresía activa en una organización operable, validada en cada
         // petición, y rechaza con 409 una pestaña que esperaba otra organización.
-        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\ResolverOrganizacionActiva::class])->group(function () {
+        // ExigirDosFactores (F2, P-7): administradores sin 2FA solo pueden enrolarse.
+        Route::middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\ResolverOrganizacionActiva::class, \App\Http\Middleware\ExigirDosFactores::class])->group(function () {
         // ---- Configuración de la organización (lectura de contexto: cualquier usuario;
         //      todo lo demás: Gate 'gestionar-configuracion' = Administrador) ----
         Route::get('/organizacion/contexto', [OrganizacionController::class, 'contexto']);
@@ -274,7 +284,11 @@ Route::prefix('v1')->group(function () {
         Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update']);
         Route::patch('/usuarios/{usuario}/suspender', [UsuarioController::class, 'suspender']);
         Route::patch('/usuarios/{usuario}/revocar', [UsuarioController::class, 'revocar']);
-        Route::patch('/usuarios/{usuario}/2fa/restablecer', [DosFactoresController::class, 'restablecer']);
+        // F2 (ADR-21): atestación de recuperaciones de 2FA por el administrador de la organización.
+        Route::get('/organizacion/recuperaciones-2fa', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresOrganizacionController::class, 'index']);
+        Route::post('/organizacion/recuperaciones-2fa/{uuid}/atestiguar', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresOrganizacionController::class, 'atestiguar'])->whereUuid('uuid');
+        // F2 (P-7, I-03): se retiró PATCH /usuarios/{usuario}/2fa/restablecer. La 2FA de una identidad
+        // global solo se recupera por la vía asistida (correo + atestación + 24 h + operador).
 
         Route::get('/roles', [RolController::class, 'index']);
         Route::get('/permisos', [RolController::class, 'permisosDisponibles']);

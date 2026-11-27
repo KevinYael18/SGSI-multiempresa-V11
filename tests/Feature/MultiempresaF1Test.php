@@ -40,6 +40,8 @@ beforeEach(function () {
 
     // La sincronización de la F1 da a cada usuario nuevo su membresía en A.
     $this->ana = mtUsuario('ana@demo.test', $this->rolAdmin);
+    // F2 (P-7): sin 2FA, el login de ana es de un solo paso (entra en enrolamiento).
+    $this->ana->forceFill(['two_factor_secret' => null, 'two_factor_confirmado_at' => null])->save();
     $this->beto = mtUsuario('beto@demo.test', $this->rolAuditor);
     mtMembresia($this->beto, $this->orgB, $this->rolConsulta);
     mtMembresia($this->beto, $this->orgC, $this->rolAuditor);
@@ -262,6 +264,8 @@ it('MEM-06: una membresía con un rol inexistente viola la FK simple a roles', f
 });
 
 it('MEM-07: alta, cambio de rol, suspensión y reactivación mantienen la membresía sincronizada', function () {
+    // F2 (P-7): un administrador que gestiona cuentas debe tener la 2FA confirmada.
+    $this->ana->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmado_at' => now()])->save();
     // La gestión de cuentas exige permisos reales del rol (no solo el nombre «Administrador»).
     foreach (['usuarios.ver', 'usuarios.crear', 'usuarios.editar', 'usuarios.suspender'] as $clave) {
         $this->rolAdmin->permisos()->syncWithoutDetaching([
