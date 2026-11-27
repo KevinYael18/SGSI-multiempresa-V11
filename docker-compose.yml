@@ -56,7 +56,8 @@ services:
       FILESYSTEM_DISK: local
       # Multiempresa F7 (ADR-22): solo el proxy nginx de sgsi_network es de confianza (nunca '*').
       # Si la red se recreara con otra subred, la IP registrada sería la del proxy (falla segura).
-      TRUSTED_PROXIES: "172.19.0.0/16"
+      # En otro servidor (Azure) puede ser otra subred: defínala en .env (docker network inspect <red>).
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-172.19.0.0/16}"
       # Correo: TODOS los valores vienen del .env (nunca credenciales aquí).
       # Desarrollo: MAIL_HOST=mailpit + `docker compose --profile mail-dev up -d`.
       # Producción: SMTP real (MAIL_HOST/PORT/USERNAME/PASSWORD/ENCRYPTION).

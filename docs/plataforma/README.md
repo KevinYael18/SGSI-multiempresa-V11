@@ -25,6 +25,7 @@ Evolución del SGSI UPTex hacia una plataforma que cualquier organización puede
 | [resultados-fase-8.md](resultados-fase-8.md) | **Fase 8 desplegada (2026-11-27):** IA aislada por organización (IA-01…05) y cuota diaria en tres niveles |
 | [resultados-fase-9.md](resultados-fase-9.md) | **Fase 9 desplegada (2026-11-27):** panel de plataforma (F9a) y acceso de soporte excepcional con aprobación de la organización, solo lectura y 2 h (F9b); seudonimización (PD-06) |
 | [resultados-fase-10.md](resultados-fase-10.md) | **Fase 10 cerrada (2026-11-27):** matriz con 3 organizaciones (544 ✓), INT-01 = 0, INT-02 = 0 tras corregir 2 fugas, revisión de seguridad y lo que falta antes de una segunda organización real |
+| [multiempresa-v11.md](multiempresa-v11.md) | **Versión 11 (2026-11-27):** portales por organización, marca propia en correos y archivos, módulos decididos por la plataforma, PWA y APK por organización; alta de organizaciones y **despliegue en Azure** paso a paso |
 | [pruebas.md](pruebas.md) | Pruebas ejecutadas, resultados, problemas corregidos y lo que no se probó |
 
 Estado: implementado y probado en local (rama `feature/configurable-sgsi-platform`). **No desplegado** en el servidor de Azure y **sin commit**.
