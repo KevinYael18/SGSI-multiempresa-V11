@@ -13,7 +13,7 @@ class DocumentoVersion extends Model
     use PerteneceAOrganizacion;
 
     protected $table = 'documento_version';
-    protected $fillable = ['documento_id', 'creado_por', 'numero_version', 'path_storage', 'aprobado_por', 'fecha_expiracion'];
+    protected $fillable = ['documento_id', 'creado_por', 'numero_version', 'path_storage', 'hash_sha256', 'mime_type', 'tamano_bytes', 'aprobado_por', 'fecha_expiracion'];
 
     protected $casts = ['fecha_expiracion' => 'date'];
 

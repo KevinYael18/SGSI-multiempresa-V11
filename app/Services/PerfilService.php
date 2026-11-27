@@ -20,8 +20,14 @@ use Illuminate\Validation\ValidationException;
  */
 class PerfilService
 {
-    public const DISCO = 'public';
-    public const CARPETA = 'fotos-perfil';
+    /**
+     * Multiempresa F6 (ARC-01/02): la foto es PRIVADA (disco por defecto, nunca
+     * `public/`) y se sirve por un endpoint autenticado. Las fotos heredadas en
+     * `public/fotos-perfil` las traslada `sgsi:migrar-archivos-organizacion`.
+     */
+    public const DISCO_HEREDADO = 'public';
+    public const CARPETA_HEREDADA = 'fotos-perfil';
+    public const CARPETA = 'usuarios';
     private const LADO_PX = 512;
 
     public function actualizarDatos(Usuario $usuario, array $datos): Usuario
@@ -50,9 +56,9 @@ class PerfilService
     {
         $binario = $this->recodificar($archivo);
         $extension = function_exists('imagewebp') ? 'webp' : 'jpg';
-        $ruta = self::CARPETA . '/' . Str::uuid()->toString() . '.' . $extension;
+        $ruta = self::carpetaDe($usuario) . '/foto-' . Str::uuid()->toString() . '.' . $extension;
 
-        Storage::disk(self::DISCO)->put($ruta, $binario, 'public');
+        Storage::disk(self::disco())->put($ruta, $binario);
 
         $anterior = $usuario->foto_perfil_path;
 
@@ -61,7 +67,7 @@ class PerfilService
                 $usuario->forceFill(['foto_perfil_path' => $ruta])->save();
             });
         } catch (\Throwable $e) {
-            Storage::disk(self::DISCO)->delete($ruta);
+            Storage::disk(self::disco())->delete($ruta);
             throw $e;
         }
 
@@ -109,17 +115,54 @@ class PerfilService
         return $cerradas;
     }
 
-    public static function urlPublica(?string $ruta): ?string
+    /**
+     * URL (relativa, vía API autenticada) de la foto de una persona, o null.
+     * `v` cambia con la foto: el navegador no sirve una foto vieja de su caché.
+     */
+    public static function urlFoto(?\App\Models\Usuario $usuario): ?string
     {
-        // Ruta relativa: funciona igual detrás del proxy, en cualquier host o puerto.
-        return $ruta ? '/storage/' . ltrim($ruta, '/') : null;
+        $ruta = $usuario?->foto_perfil_path;
+
+        return $ruta ? "/api/v1/usuarios/{$usuario->uuid}/foto?v=" . substr(hash('sha256', $ruta), 0, 12) : null;
+    }
+
+    public static function disco(): string
+    {
+        return (string) config('filesystems.default');
+    }
+
+    public static function carpetaDe(\App\Models\Usuario $usuario): string
+    {
+        return self::CARPETA . '/' . $usuario->uuid;
+    }
+
+    /** [disco, ruta] del archivo de la foto si la ruta es válida para esa persona; si no, null. */
+    public static function ubicacionFoto(\App\Models\Usuario $usuario): ?array
+    {
+        $ruta = $usuario->foto_perfil_path;
+        if ($ruta === null || str_contains($ruta, '..') || str_starts_with($ruta, '/')) {
+            return null;
+        }
+        if (str_starts_with($ruta, self::carpetaDe($usuario) . '/')) {
+            return [self::disco(), $ruta];
+        }
+        if (str_starts_with($ruta, self::CARPETA_HEREDADA . '/')) {
+            return [self::DISCO_HEREDADO, $ruta]; // heredada, hasta ejecutar la migración de archivos
+        }
+
+        return null;
     }
 
     private function borrarArchivo(?string $ruta): void
     {
-        // Solo se borra dentro de la carpeta de fotos (nunca rutas arbitrarias).
-        if ($ruta && str_starts_with($ruta, self::CARPETA . '/') && !str_contains($ruta, '..')) {
-            Storage::disk(self::DISCO)->delete($ruta);
+        // Solo dentro de las carpetas de fotos (nunca rutas arbitrarias).
+        if ($ruta === null || str_contains($ruta, '..')) {
+            return;
+        }
+        if (str_starts_with($ruta, self::CARPETA . '/')) {
+            Storage::disk(self::disco())->delete($ruta);
+        } elseif (str_starts_with($ruta, self::CARPETA_HEREDADA . '/')) {
+            Storage::disk(self::DISCO_HEREDADO)->delete($ruta);
         }
     }
 

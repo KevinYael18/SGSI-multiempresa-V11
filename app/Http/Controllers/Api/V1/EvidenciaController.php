@@ -37,8 +37,10 @@ class EvidenciaController extends Controller
         Gate::authorize('view', $evidencia->evidenciable);
 
         $disco = Storage::disk(config('filesystems.default'));
+        // Multiempresa F6: solo dentro del prefijo privado de su organización.
+        $ruta = \App\Support\Archivos\RutasOrganizacion::rutaSegura($evidencia);
 
-        if (!$disco->exists($evidencia->path_storage)) {
+        if ($ruta === null || !$disco->exists($ruta)) {
             abort(404, 'El archivo de esta evidencia ya no está disponible en el almacenamiento.');
         }
 
@@ -56,12 +58,12 @@ class EvidenciaController extends Controller
         // necesarias para que el <video> se pueda reproducir y adelantar (Safari las exige).
         if (config('filesystems.default') === 'local') {
             return response()
-                ->file($disco->path($evidencia->path_storage), $cabeceras)
+                ->file($disco->path($ruta), $cabeceras)
                 ->setContentDisposition($disposicion, $nombre);
         }
 
         // Disco remoto (s3/MinIO): se transmite el contenido.
-        return $disco->response($evidencia->path_storage, $nombre, $cabeceras, $disposicion);
+        return $disco->response($ruta, $nombre, $cabeceras, $disposicion);
     }
 
     #[OA\Get(path: '/api/v1/evidencias/{evidencia}/verificar', tags: ['Incidentes'], summary: 'Recalcula el SHA-256 del archivo almacenado y lo compara con el registrado')]
@@ -70,8 +72,9 @@ class EvidenciaController extends Controller
         Gate::authorize('view', $evidencia->evidenciable);
 
         $disco = Storage::disk(config('filesystems.default'));
-        $existe = $disco->exists($evidencia->path_storage);
-        $hashActual = $existe ? hash('sha256', (string) $disco->get($evidencia->path_storage)) : null;
+        $ruta = \App\Support\Archivos\RutasOrganizacion::rutaSegura($evidencia);
+        $existe = $ruta !== null && $disco->exists($ruta);
+        $hashActual = $existe ? hash('sha256', (string) $disco->get($ruta)) : null;
         $integra = $existe && hash_equals((string) $evidencia->hash_sha256, (string) $hashActual);
 
         \App\Support\Bitacora::registrar('evidencias', $evidencia->id, $request->user()->id, 'update', [

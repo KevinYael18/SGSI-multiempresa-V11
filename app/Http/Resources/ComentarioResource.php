@@ -16,7 +16,7 @@ class ComentarioResource extends JsonResource
             'contenido' => $this->contenido,
             'autor' => $this->whenLoaded('usuario', fn () => $this->usuario->nombre),
             // Aditivo (módulo «Mi perfil»): foto del autor para su avatar, o null.
-            'autor_foto_url' => $this->whenLoaded('usuario', fn () => \App\Services\PerfilService::urlPublica($this->usuario?->foto_perfil_path)),
+            'autor_foto_url' => $this->whenLoaded('usuario', fn () => \App\Services\PerfilService::urlFoto($this->usuario)),
             'creado_en' => $this->created_at->toIso8601String(),
         ];
     }

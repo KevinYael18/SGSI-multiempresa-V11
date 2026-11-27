@@ -28,7 +28,8 @@ final class EvidenciaUploader
         }
 
         $disco = config('filesystems.default'); // 's3' (MinIO) o 'local' según .env
-        $path = Storage::disk($disco)->putFile('evidencias', $archivo);
+        // Multiempresa F6: siempre bajo el prefijo privado de la organización activa.
+        $path = Storage::disk($disco)->putFile(\App\Support\Archivos\RutasOrganizacion::carpeta('evidencias'), $archivo);
         $hashOriginal = hash_file('sha256', $archivo->getRealPath());
         $hashAlmacenado = hash('sha256', Storage::disk($disco)->get($path));
 
@@ -42,6 +43,7 @@ final class EvidenciaUploader
             'path_storage' => $path,
             'mime_type' => $archivo->getMimeType(),
             'hash_sha256' => $hashOriginal,
+            'tamano_bytes' => Storage::disk($disco)->size($path),
             'fecha_expiracion' => $diasRetencion ? now()->addDays($diasRetencion)->toDateString() : null,
         ]);
     }

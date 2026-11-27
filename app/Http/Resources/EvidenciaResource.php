@@ -13,7 +13,8 @@ class EvidenciaResource extends JsonResource
     public function toArray(Request $request): array
     {
         $disco = Storage::disk(config('filesystems.default'));
-        $disponible = $disco->exists($this->path_storage);
+        $ruta = \App\Support\Archivos\RutasOrganizacion::rutaSegura($this->resource); // F6
+        $disponible = $ruta !== null && $disco->exists($ruta);
 
         return [
             'uuid' => $this->uuid,
@@ -23,7 +24,7 @@ class EvidenciaResource extends JsonResource
             'fecha_subida' => $this->created_at?->toIso8601String(),
             // false cuando el registro existe pero el archivo físico no (p. ej. tras restaurar solo la BD).
             'archivo_disponible' => $disponible,
-            'tamano_bytes' => $disponible ? $disco->size($this->path_storage) : null,
+            'tamano_bytes' => $disponible ? $disco->size($ruta) : null,
             'url_descarga' => "/v1/evidencias/{$this->uuid}/descargar",
         ];
     }

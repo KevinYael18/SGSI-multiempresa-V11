@@ -36,12 +36,13 @@ class DocumentoService
         return DB::transaction(function () use ($datos, $archivo, $usuarioId) {
             $documento = $this->documentos->crear(['titulo' => $datos['titulo'], 'estado' => EstadoDocumento::Borrador->value, 'version_actual' => 1]);
 
-            $path = Storage::disk(config('filesystems.default'))->putFile('documentos', $archivo);
+            $path = Storage::disk(config('filesystems.default'))->putFile(\App\Support\Archivos\RutasOrganizacion::carpeta('documentos'), $archivo);
 
             $documento->versiones()->create([
                 'creado_por' => $usuarioId,
                 'numero_version' => 1,
                 'path_storage' => $path,
+                ...self::metadatos($path, $archivo), // F6: hash, MIME y tamaño para validar recuperaciones
                 'fecha_expiracion' => $datos['dias_vigencia'] ?? null
                     ? now()->addDays((int) $datos['dias_vigencia'])->toDateString()
                     : null,
@@ -60,13 +61,14 @@ class DocumentoService
         }
 
         return DB::transaction(function () use ($documento, $archivo, $usuarioId, $diasVigencia) {
-            $path = Storage::disk(config('filesystems.default'))->putFile('documentos', $archivo);
+            $path = Storage::disk(config('filesystems.default'))->putFile(\App\Support\Archivos\RutasOrganizacion::carpeta('documentos'), $archivo);
             $nuevoNumero = $documento->version_actual + 1;
 
             $version = $documento->versiones()->create([
                 'creado_por' => $usuarioId,
                 'numero_version' => $nuevoNumero,
                 'path_storage' => $path,
+                ...self::metadatos($path, $archivo), // F6: hash, MIME y tamaño para validar recuperaciones
                 'fecha_expiracion' => $diasVigencia ? now()->addDays($diasVigencia)->toDateString() : null,
             ]);
 
@@ -132,5 +134,17 @@ class DocumentoService
     public function eliminar(Documento $documento): void
     {
         $this->documentos->eliminar($documento);
+    }
+
+    /** Metadatos del archivo TAL COMO QUEDÓ almacenado. @return array{hash_sha256: string, mime_type: ?string, tamano_bytes: int} */
+    private static function metadatos(string $ruta, UploadedFile $archivo): array
+    {
+        $disco = Storage::disk(config('filesystems.default'));
+
+        return [
+            'hash_sha256' => hash('sha256', (string) $disco->get($ruta)),
+            'mime_type' => $archivo->getMimeType(),
+            'tamano_bytes' => (int) $disco->size($ruta),
+        ];
     }
 }

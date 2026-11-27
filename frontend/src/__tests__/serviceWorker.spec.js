@@ -104,6 +104,8 @@ describe('Service Worker (public/sw.js)', () => {
         ['/api/v1/reportes/riesgos.pdf'],
         ['/sanctum/csrf-cookie'],
         ['/storage/fotos-perfil/x.webp'],
+        // Multiempresa F6: foto de perfil privada (endpoint autenticado).
+        ['/api/v1/usuarios/0b6f5c1e-3a52-4f1e-9a43-2b1d1c8a9e10/foto?v=1a2b3c4d5e6f'],
         ['/up'],
     ])('no intercepta ni guarda la ruta privada %s', (ruta) => {
         const antes = urlsGuardadas(entorno.almacen).length;

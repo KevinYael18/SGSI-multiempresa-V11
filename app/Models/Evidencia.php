@@ -18,7 +18,7 @@ class Evidencia extends Model
 
     protected $fillable = [
         'evidenciable_type', 'evidenciable_id', 'subido_por', 'path_storage',
-        'mime_type', 'hash_sha256', 'fecha_expiracion',
+        'mime_type', 'hash_sha256', 'tamano_bytes', 'fecha_expiracion',
     ];
 
     protected $casts = [

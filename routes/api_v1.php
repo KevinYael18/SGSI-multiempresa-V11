@@ -85,6 +85,10 @@ Route::prefix('v1')->group(function () {
                 ->middleware('throttle:30,1');
             // F2 (MT-05): aceptar una invitación (puede no tener aún organización activa).
             Route::post('/invitaciones/aceptar', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'aceptar'])->middleware('throttle:30,1');
+            // F6 (ARC-01): foto de perfil privada; la propia siempre (incluso sin organización
+            // activa o durante el enrolamiento 2FA), la de otros solo si comparten la organización activa.
+            Route::get('/usuarios/{uuid}/foto', [\App\Http\Controllers\Api\V1\FotoPerfilController::class, 'show'])
+                ->whereUuid('uuid')->middleware('throttle:240,1');
         });
 
         // Multiempresa F2 (ADR-04): plataforma. Solo operadores activos con 2FA; sin

@@ -49,7 +49,7 @@ final class AIDocumentAnalyzer
             throw new IaDocumentoNoProcesableException('El documento no tiene versiones cargadas.');
         }
 
-        $texto = $this->textoDeVersion($version->path_storage, $usuario->id);
+        $texto = $this->textoDeVersion(\App\Support\Archivos\RutasOrganizacion::rutaSegura($version), $usuario->id); // F6
         $sospechoso = $this->guardia->fragmentoSospechoso($texto);
         $recortado = mb_strlen($texto) > self::MAX_CARACTERES_ANALISIS;
 
@@ -85,10 +85,10 @@ final class AIDocumentAnalyzer
     }
 
     /** El texto extraído se guarda en caché por el hash del archivo (un PDF no se re-extrae en cada análisis). */
-    private function textoDeVersion(string $ruta, int $usuarioId): string
+    private function textoDeVersion(?string $ruta, int $usuarioId): string
     {
         $disco = Storage::disk(config('filesystems.default'));
-        if (!$disco->exists($ruta)) {
+        if ($ruta === null || !$disco->exists($ruta)) {
             throw new IaDocumentoNoProcesableException('El archivo de la versión vigente no se encuentra en el almacenamiento.');
         }
         $contenido = (string) $disco->get($ruta);

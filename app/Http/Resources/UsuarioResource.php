@@ -39,8 +39,8 @@ class UsuarioResource extends JsonResource
                 'motivo' => $this->motivo_suspension,
                 'por' => $this->suspendidoPor?->nombre,
             ]),
-            // Módulo «Mi perfil»: URL pública (relativa) de la foto, o null → avatar con iniciales.
-            'foto_url' => \App\Services\PerfilService::urlPublica($this->foto_perfil_path),
+            // Módulo «Mi perfil»: URL (relativa, endpoint autenticado, F6) de la foto, o null → avatar con iniciales.
+            'foto_url' => \App\Services\PerfilService::urlFoto($this->resource),
         ];
     }
 }

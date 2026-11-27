@@ -37,7 +37,7 @@ class PerfilResource extends JsonResource
                 'numeros' => true,
             ],
             'foto_max_kb' => \App\Http\Requests\SubirFotoPerfilRequest::MAX_KB,
-            'foto_url' => PerfilService::urlPublica($this->foto_perfil_path),
+            'foto_url' => PerfilService::urlFoto($this->resource),
         ]);
     }
 }

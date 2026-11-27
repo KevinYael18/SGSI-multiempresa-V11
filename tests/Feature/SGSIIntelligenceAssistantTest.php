@@ -451,8 +451,9 @@ describe('Integración por módulo', function () {
 
     it('analiza la versión vigente de un documento y advierte que no certifica cumplimiento', function () {
         $documento = Documento::factory()->create(['titulo' => 'Política de respaldos']);
-        Storage::disk('local')->put('documentos/politica.txt', "Política de respaldos de la UPTex.\nLos respaldos se realizan cada semana y se resguardan fuera del sitio.");
-        DocumentoVersion::query()->create(['documento_id' => $documento->id, 'numero_version' => 1, 'path_storage' => 'documentos/politica.txt', 'creado_por' => $this->admin->id]);
+        $ruta = \App\Support\Archivos\RutasOrganizacion::carpeta('documentos') . '/politica.txt'; // F6: prefijo de la organización
+        Storage::disk('local')->put($ruta, "Política de respaldos de la UPTex.\nLos respaldos se realizan cada semana y se resguardan fuera del sitio.");
+        DocumentoVersion::query()->create(['documento_id' => $documento->id, 'numero_version' => 1, 'path_storage' => $ruta, 'creado_por' => $this->admin->id]);
         config(['filesystems.default' => 'local']);
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response(geminiJson([
             'resumen' => 'Política de respaldo semanal.', 'tipo_documento' => 'politica', 'respuesta_pregunta' => 'Cada semana.',
