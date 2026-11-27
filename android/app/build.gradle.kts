@@ -52,6 +52,18 @@ problemaUrl(urlQa, exigirHttps = false)?.let {
 // Nunca se firma producción con claves de prueba.
 val propiedadesFirma = leerPropiedades("keystore.properties")
 
+// Multiempresa: APK PROPIA de cada organización (scripts/android/generar-apk-organizacion.sh).
+//   -Psgsi.org.slug=<slug>       → abre su portal (/acceso/<slug>) y usa otro paquete
+//   -Psgsi.org.recursos=<carpeta> → nombre, textos e iconos de la organización (solo release)
+//   -Psgsi.version.code / -Psgsi.version.name
+// Sin estas propiedades se compila la app de la instalación (UPTex), igual que antes.
+val orgSlug = providers.gradleProperty("sgsi.org.slug").orNull?.trim()?.lowercase()
+    ?.takeIf { Regex("^[a-z0-9-]{1,60}$").matches(it) }
+val orgRecursos = providers.gradleProperty("sgsi.org.recursos").orNull?.trim()?.takeIf { it.isNotEmpty() }
+val sufijoPaqueteOrg = orgSlug?.takeIf { it != "principal" }
+    ?.replace(Regex("[^a-z0-9]"), "_")?.let { if (it.first().isLetter()) it else "o$it" }?.take(40)?.let { ".$it" } ?: ""
+val portalOrg = orgSlug?.let { "acceso/$it" } ?: ""
+
 android {
     namespace = "com.uptex.sgsi"
     compileSdk {
@@ -59,11 +71,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.uptex.sgsi"
+        applicationId = "com.uptex.sgsi$sufijoPaqueteOrg"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = providers.gradleProperty("sgsi.version.code").orNull?.toIntOrNull() ?: 1
+        versionName = providers.gradleProperty("sgsi.version.name").orNull ?: "1.0.0"
+        // Ruta inicial (relativa al servidor): el portal de la organización o la raíz.
+        buildConfigField("String", "ORG_PORTAL", "\"$portalOrg\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -120,6 +134,12 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    // Recursos de la organización (nombre, textos e iconos): se superponen a los de la
+    // instalación SOLO en la versión de producción. La carpeta la genera el script.
+    if (orgRecursos != null) {
+        sourceSets.getByName("release").res.srcDir(orgRecursos)
     }
 
     compileOptions {

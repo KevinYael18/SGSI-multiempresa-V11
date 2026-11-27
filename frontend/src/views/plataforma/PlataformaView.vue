@@ -33,6 +33,8 @@
           <AppButton v-if="o.estado === 'activa' && !o.principal" tamano="sm" variante="secundaria" @click="pedirMotivo(o, 'suspender')">Suspender</AppButton>
           <AppButton v-if="['en_configuracion', 'suspendida'].includes(o.estado) && !o.principal" tamano="sm" variante="peligro" @click="pedirMotivo(o, 'desactivar')">Desactivar</AppButton>
           <AppButton tamano="sm" variante="fantasma" @click="abrirAdministradores(o)">Administradores</AppButton>
+          <AppButton tamano="sm" variante="fantasma" @click="modulosDe = o">Módulos</AppButton>
+          <AppButton tamano="sm" variante="fantasma" @click="abrirApp(o)">App Android</AppButton>
         </div>
       </article>
     </section>
@@ -68,6 +70,30 @@
         <li v-if="!bitacora.length" class="plat__vacio">Sin eventos.</li>
       </ul>
     </section>
+
+    <AppModal :abierto="app.abierto" :titulo="`App Android: ${app.org?.nombre ?? ''}`" @cerrar="app.abierto = false">
+      <p class="plat__nota" v-if="app.actual?.disponible">
+        Publicada: versión <strong>{{ app.actual.version }}</strong> · {{ formatear('bytes', app.actual.tamano_bytes) }} · {{ fecha(app.actual.publicada_en) }}<br />
+        SHA-256: <code>{{ app.actual.sha256 }}</code>
+      </p>
+      <p class="plat__nota" v-else>Esta organización aún no tiene app Android. Genérala con <code>scripts/android/generar-apk-organizacion.sh {{ app.org?.slug }} &lt;url&gt;</code>.</p>
+      <form class="plat__form" @submit.prevent="publicarApp">
+        <AppInput v-model="app.version" label="Versión" requerido ayuda="La misma que usaste al generarla (p. ej. 1.1.0)." />
+        <label class="plat__campo">Archivo APK
+          <input type="file" accept=".apk,application/vnd.android.package-archive" @change="app.archivo = $event.target.files?.[0] ?? null" />
+        </label>
+        <p v-if="app.error" class="plat__error" role="alert">{{ app.error }}</p>
+        <p class="plat__nota">Solo los miembros de esta organización la verán y podrán descargarla («Descargar app Android» en su menú).</p>
+      </form>
+      <template #footer>
+        <AppButton variante="fantasma" @click="app.abierto = false">Cerrar</AppButton>
+        <AppButton :cargando="app.enviando" :disabled="!app.archivo || !app.version" @click="publicarApp">Publicar</AppButton>
+      </template>
+    </AppModal>
+
+    <AppModal :abierto="Boolean(modulosDe)" :titulo="`Módulos: ${modulosDe?.nombre ?? ''}`" ancho @cerrar="modulosDe = null">
+      <ModulosEditor v-if="modulosDe" :plataforma-org="modulosDe.uuid" />
+    </AppModal>
 
     <AppModal :abierto="solicitud.abierto" titulo="Solicitar acceso de soporte" @cerrar="solicitud.abierto = false">
       <form class="plat__form" @submit.prevent="solicitar">
@@ -139,6 +165,7 @@ import AppButton from '../../components/ui/AppButton.vue';
 import AppIcon from '../../components/ui/AppIcon.vue';
 import AppInput from '../../components/ui/AppInput.vue';
 import AppModal from '../../components/ui/AppModal.vue';
+import ModulosEditor from '../../components/organizacion/ModulosEditor.vue';
 import { useAuthStore } from '../../stores/auth';
 import { useOrganizacionStore } from '../../stores/organizacion';
 import { useToastStore } from '../../stores/toast';
@@ -165,6 +192,30 @@ const alta = reactive({ abierto: false, nombre: '', nombre_corto: '', errores: {
 const motivo = reactive({ abierto: false, org: null, accion: '', texto: '', error: '', enviando: false });
 const admins = reactive({ abierto: false, org: null, lista: [], email: '', error: '', enviando: false });
 const accesos = ref([]);
+const modulosDe = ref(null); // organización cuyos módulos se editan (solo la plataforma)
+const app = reactive({ abierto: false, org: null, actual: null, version: '', archivo: null, error: '', enviando: false });
+
+async function abrirApp(org) {
+    Object.assign(app, { abierto: true, org, actual: null, version: '', archivo: null, error: '' });
+    try {
+        app.actual = (await plataformaApi.appAndroid(org.uuid)).data.data;
+    } catch (e) {
+        app.error = mensajeDe(e);
+    }
+}
+async function publicarApp() {
+    app.enviando = true;
+    app.error = '';
+    try {
+        app.actual = (await plataformaApi.publicarAppAndroid(app.org.uuid, app.archivo, app.version)).data.data;
+        app.archivo = null;
+        toast.exito('App Android publicada para la organización.');
+    } catch (e) {
+        app.error = errorDe(e, 'apk') || errorDe(e, 'version') || mensajeDe(e);
+    } finally {
+        app.enviando = false;
+    }
+}
 const ocupado = ref(null);
 const solicitud = reactive({ abierto: false, organizacion: '', modulos: [], incluye_descargas: false, motivo: '', error: '', enviando: false });
 const origen = typeof window !== 'undefined' ? window.location.origin : '';

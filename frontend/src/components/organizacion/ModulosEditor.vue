@@ -1,6 +1,10 @@
 <template>
   <div class="mods">
-    <p class="mods__intro">
+    <p v-if="soloLectura" class="mods__intro">
+      <AppIcon name="candado" :size="16" />
+      Los módulos de tu organización los define el <strong>administrador de la plataforma</strong>. Si necesitas activar o desactivar alguno, solicítalo a él.
+    </p>
+    <p v-else class="mods__intro">
       <AppIcon name="info" :size="16" />
       Desactivar un módulo <strong>no borra nada</strong>: sus datos, su historial y su bitácora se conservan y vuelven a estar disponibles al reactivarlo.
       El servidor bloquea sus funciones mientras esté desactivado.
@@ -21,8 +25,8 @@
             <button
               type="button" role="switch" class="mods__switch" :aria-checked="m.activo"
               :aria-label="`${m.activo ? 'Desactivar' : 'Activar'} ${m.nombre}`"
-              :disabled="m.esencial || procesando === m.clave"
-              :title="m.esencial ? 'Módulo esencial: no se puede desactivar' : ''"
+              :disabled="soloLectura || m.esencial || procesando === m.clave"
+              :title="soloLectura ? 'Lo define el administrador de la plataforma' : (m.esencial ? 'Módulo esencial: no se puede desactivar' : '')"
               @click="pedirCambio(m)"
             ><span /></button>
           </header>
@@ -76,8 +80,20 @@ import AppBadge from '../ui/AppBadge.vue';
 import AppButton from '../ui/AppButton.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppModal from '../ui/AppModal.vue';
+import plataformaApi from '../../api/plataforma';
 
 const emit = defineEmits(['cambio']);
+/**
+ * Multiempresa: sin `plataformaOrg` la organización SOLO consulta sus módulos; con el
+ * uuid de una organización (panel de plataforma) el operador los activa o desactiva.
+ */
+const props = defineProps({ plataformaOrg: { type: String, default: null } });
+const soloLectura = computed(() => !props.plataformaOrg);
+const api = {
+    modulos: () => (props.plataformaOrg ? plataformaApi.modulos(props.plataformaOrg) : organizacionApi.modulos()),
+    impacto: (clave, activar) => plataformaApi.impactoModulo(props.plataformaOrg, clave, activar),
+    cambiar: (clave, activar, cascada) => plataformaApi.cambiarModulo(props.plataformaOrg, clave, activar, cascada),
+};
 const organizacion = useOrganizacionStore();
 const toast = useToastStore();
 const modulos = ref([]);
@@ -101,7 +117,7 @@ const nombres = (claves) => claves.map(nombre).join(', ');
 
 async function cargar() {
     try {
-        modulos.value = (await organizacionApi.modulos()).data.data;
+        modulos.value = (await api.modulos()).data.data;
     } catch (e) {
         toast.error(e.message);
     } finally {
@@ -110,9 +126,10 @@ async function cargar() {
 }
 
 async function pedirCambio(modulo) {
+    if (soloLectura.value) return;
     procesando.value = modulo.clave;
     try {
-        impacto.value = (await organizacionApi.impactoModulo(modulo.clave, !modulo.activo)).data.data;
+        impacto.value = (await api.impacto(modulo.clave, !modulo.activo)).data.data;
     } catch (e) {
         toast.error(e.message);
     } finally {
@@ -124,9 +141,8 @@ async function confirmarCambio() {
     const { clave, activar } = impacto.value;
     procesando.value = clave;
     try {
-        const { data } = await organizacionApi.cambiarModulo(clave, activar, cascada.value.length > 0);
+        const { data } = await api.cambiar(clave, activar, cascada.value.length > 0);
         modulos.value = data.data;
-        organizacion.modulosActivos = data.modulos_activos;   // menú y rutas se actualizan al instante
         toast.exito(data.mensaje);
         impacto.value = null;
         emit('cambio', data.modulos_activos);

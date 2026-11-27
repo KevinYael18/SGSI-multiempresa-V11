@@ -34,11 +34,8 @@ class ModuloController extends Controller
 
     public function update(Request $request, string $clave): JsonResponse
     {
-        $this->authorize('gestionar-configuracion');
-        abort_unless(CatalogoModulos::existe($clave), 404);
-        $datos = $request->validate(['activo' => ['required', 'boolean'], 'cascada' => ['sometimes', 'boolean']]);
-        $this->modulos->cambiar($clave, (bool) $datos['activo'], $request->user(), (bool) ($datos['cascada'] ?? false));
-
-        return response()->json(['data' => $this->modulos->listado(), 'modulos_activos' => $this->modulos->activos(), 'mensaje' => $datos['activo'] ? 'Módulo activado.' : 'Módulo desactivado. Sus datos se conservan.']);
+        // Multiempresa: los módulos de cada organización los decide el ADMINISTRADOR DE LA
+        // PLATAFORMA (/plataforma/organizaciones/{uuid}/modulos); la organización solo los consulta.
+        throw new \App\Exceptions\ModulosDePlataformaException();
     }
 }

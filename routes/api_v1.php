@@ -47,6 +47,9 @@ Route::prefix('v1')->group(function () {
         Route::middleware('throttle:120,1')->group(function () {
             Route::get('/organizacion/publica', [OrganizacionController::class, 'publica']);
             Route::get('/organizacion/tema.css', [OrganizacionController::class, 'tema']);
+            // Multiempresa: PWA propia de cada organización (manifiesto e icono desde su logo).
+            Route::get('/organizacion/manifest.webmanifest', [OrganizacionController::class, 'manifest']);
+            Route::get('/organizacion/icono/{lado}', [OrganizacionController::class, 'icono'])->whereNumber('lado');
             Route::get('/organizacion/marca/logo/{variante}', [OrganizacionController::class, 'logo'])
                 ->whereIn('variante', \App\Support\Marca\ProcesadorLogo::VARIANTES);
         });
@@ -104,6 +107,13 @@ Route::prefix('v1')->group(function () {
                 ->whereUuid('uuid')->whereIn('accion', ['activar', 'suspender', 'desactivar']);
             Route::post('/organizaciones/{uuid}/administradores', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'invitarAdministrador'])->whereUuid('uuid');
             Route::get('/bitacora', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'bitacora']);
+            // App Android de cada organización: la publica SOLO la plataforma.
+            Route::get('/organizaciones/{uuid}/app-android', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'appAndroid'])->whereUuid('uuid');
+            Route::post('/organizaciones/{uuid}/app-android', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'publicarAppAndroid'])->whereUuid('uuid')->middleware('throttle:10,1');
+            // Módulos de cada organización: los decide SOLO la plataforma.
+            Route::get('/organizaciones/{uuid}/modulos', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'modulos'])->whereUuid('uuid');
+            Route::get('/organizaciones/{uuid}/modulos/{clave}/impacto', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'impactoModulo'])->whereUuid('uuid');
+            Route::patch('/organizaciones/{uuid}/modulos/{clave}', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'cambiarModulo'])->whereUuid('uuid');
             // F9b (diseño §30.1): accesos de soporte del operador.
             Route::get('/accesos-soporte', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'index']);
             Route::post('/accesos-soporte', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'store']);
@@ -227,6 +237,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/notificaciones', [NotificacionController::class, 'index']);
         // F9b: la organización aprueba, rechaza o revoca los accesos de soporte a sus datos.
+        // App Android de ESTA organización (solo la suya).
+        Route::get('/organizacion/app-android', [\App\Http\Controllers\Api\V1\AppMovilController::class, 'show']);
+        Route::get('/organizacion/app-android/descargar', [\App\Http\Controllers\Api\V1\AppMovilController::class, 'descargar'])->middleware('throttle:20,1');
         Route::get('/organizacion/accesos-soporte', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'index']);
         Route::post('/organizacion/accesos-soporte/{uuid}/aprobar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'aprobar'])->whereUuid('uuid')->middleware('throttle:30,1');
         Route::post('/organizacion/accesos-soporte/{uuid}/rechazar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'rechazar'])->whereUuid('uuid')->middleware('throttle:30,1');

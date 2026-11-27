@@ -14,7 +14,7 @@
  */
 'use strict';
 
-const VERSION = '2026.11.18-1';
+const VERSION = '2026.11.27-1'; // multiempresa: PWA por organización
 const CACHE_SHELL = `sgsi-shell-${VERSION}`;   // archivos fijos precargados
 const CACHE_ASSETS = `sgsi-assets-${VERSION}`; // /assets/* con hash (se llenan al usarse)
 const PREFIJO = 'sgsi-';

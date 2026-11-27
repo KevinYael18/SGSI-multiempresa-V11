@@ -188,7 +188,8 @@ class MainActivity : AppCompatActivity(), SgsiWebViewClient.Eventos, SgsiChromeC
         val cfg = config ?: return
         errorEnCarga = false
         mostrarEstado(Estado.CARGANDO)
-        webView.loadUrl(cfg.urlInicial)
+        // Multiempresa: la app de una organización abre SU portal de acceso.
+        webView.loadUrl(cfg.urlInicial + BuildConfig.ORG_PORTAL)
     }
 
     private fun reintentar() {

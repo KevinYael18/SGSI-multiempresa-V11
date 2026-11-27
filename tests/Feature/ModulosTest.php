@@ -12,13 +12,28 @@ use App\Models\Usuario;
 
 beforeEach(function () {
     $this->admin = Usuario::factory()->create(['rol_id' => Rol::factory()->create(['nombre' => 'Administrador'])->id]);
-    $this->consulta = Usuario::factory()->create(['rol_id' => Rol::factory()->create(['nombre' => 'Consulta'])->id]);
+    $rolConsulta = Rol::factory()->create(['nombre' => 'Consulta']);
+    $this->consulta = Usuario::factory()->create(['rol_id' => $rolConsulta->id]);
+    // Multiempresa: los módulos los decide el operador de la plataforma (no la organización).
+    $this->operador = Usuario::factory()->create(['rol_id' => $rolConsulta->id]);
+    \App\Models\Membresia::query()->where('usuario_id', $this->operador->id)->delete();
+    $this->operador->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmado_at' => now()])->save();
+    \App\Models\OperadorPlataforma::query()->create(['usuario_id' => $this->operador->id, 'activo' => true]);
+    $this->uuidOrg = \App\Models\Organizacion::query()->where('slug', 'principal')->value('uuid');
 });
 
 function cambiarModulo($test, string $clave, bool $activo, bool $cascada = false)
 {
-    return $test->actingAs($test->admin)->patchJson("/api/v1/organizacion/modulos/{$clave}", ['activo' => $activo, 'cascada' => $cascada]);
+    return $test->actingAs($test->operador)->patchJson("/api/v1/plataforma/organizaciones/{$test->uuidOrg}/modulos/{$clave}", ['activo' => $activo, 'cascada' => $cascada]);
 }
+
+it('la organización consulta sus módulos pero NO puede activarlos ni desactivarlos', function () {
+    $this->actingAs($this->admin)->getJson('/api/v1/organizacion/modulos')->assertOk();
+    $this->actingAs($this->admin)->patchJson('/api/v1/organizacion/modulos/incidentes', ['activo' => false])
+        ->assertForbidden()->assertJsonPath('error.code', 'MODULOS_DE_PLATAFORMA');
+    $this->actingAs($this->admin)->patchJson("/api/v1/plataforma/organizaciones/{$this->uuidOrg}/modulos/incidentes", ['activo' => false])->assertForbidden();
+    expect(ModuloOrganizacion::query()->where('clave', 'incidentes')->where('activo', false)->exists())->toBeFalse();
+});
 
 it('lista el inventario real de módulos con dependencias y todos activos por defecto', function () {
     $modulos = collect($this->actingAs($this->admin)->getJson('/api/v1/organizacion/modulos')->assertOk()->json('data'))->keyBy('clave');
@@ -54,7 +69,7 @@ it('no permite desactivar módulos esenciales', function (string $clave) {
 })->with(['dashboard', 'usuarios', 'configuracion', 'bitacora', 'notificaciones']);
 
 it('respeta dependencias: avisa, y en cascada desactiva o activa lo necesario', function () {
-    $impacto = $this->actingAs($this->admin)->getJson('/api/v1/organizacion/modulos/activos/impacto?activar=0')->assertOk()->json('data');
+    $impacto = $this->actingAs($this->operador)->getJson("/api/v1/plataforma/organizaciones/{$this->uuidOrg}/modulos/activos/impacto?activar=0")->assertOk()->json('data');
     expect($impacto['dependientes_activos'])->toContain('riesgos', 'inventario')
         ->and($impacto['datos_conservados'])->toHaveKey('activos');
 
@@ -102,21 +117,21 @@ it('la búsqueda global no devuelve resultados de módulos desactivados', functi
     expect(collect($this->actingAs($this->admin)->getJson('/api/v1/busqueda?q=Servidor')->json('data'))->where('modulo', 'activo'))->toBeEmpty();
 });
 
-it('solo un administrador consulta o cambia módulos, y cada cambio queda en la bitácora', function () {
+it('solo el administrador consulta, solo la plataforma cambia, y cada cambio queda en la bitácora de la organización', function () {
     $this->actingAs($this->consulta)->getJson('/api/v1/organizacion/modulos')->assertForbidden();
     $this->actingAs($this->consulta)->patchJson('/api/v1/organizacion/modulos/riesgos', ['activo' => false])->assertForbidden();
     expect(ModuloOrganizacion::query()->count())->toBe(0);
 
     cambiarModulo($this, 'documentos', false)->assertOk();
     $log = ActivityLog::query()->where('entidad', 'organizacion_modulos')->latest('id')->first();
-    expect($log->usuario_id)->toBe($this->admin->id)
+    expect($log->usuario_id)->toBe($this->operador->id)
         ->and($log->cambios['evento'])->toBe('modulo_desactivado')
         ->and($log->cambios['documentos'])->toBe(['antes' => true, 'despues' => false]);
 });
 
 it('rechaza módulos inexistentes y valores inválidos', function () {
-    $this->actingAs($this->admin)->patchJson('/api/v1/organizacion/modulos/no-existe', ['activo' => false])->assertNotFound();
-    $this->actingAs($this->admin)->patchJson('/api/v1/organizacion/modulos/riesgos', ['activo' => 'tal vez'])->assertUnprocessable();
+    $this->actingAs($this->operador)->patchJson("/api/v1/plataforma/organizaciones/{$this->uuidOrg}/modulos/no-existe", ['activo' => false])->assertNotFound();
+    $this->actingAs($this->operador)->patchJson("/api/v1/plataforma/organizaciones/{$this->uuidOrg}/modulos/riesgos", ['activo' => 'tal vez'])->assertUnprocessable();
 });
 
 it('la tarea programada no marca acciones vencidas con el módulo de auditorías desactivado', function () {

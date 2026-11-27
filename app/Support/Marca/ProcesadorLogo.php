@@ -110,6 +110,21 @@ final class ProcesadorLogo
         return $destino;
     }
 
+    /**
+     * Icono cuadrado (PWA y app Android) a partir del logo: fondo blanco opaco y
+     * margen de seguridad para los iconos «maskable» (el logo ocupa el 70 %).
+     */
+    public function icono(GdImage $logo, int $lado): string
+    {
+        $interior = (int) round($lado * 0.7);
+        $logoCuadrado = $this->lienzoCuadrado($this->recortarMargenes($logo), $interior);
+        $destino = imagecreatetruecolor($lado, $lado);
+        imagefill($destino, 0, 0, imagecolorallocate($destino, 255, 255, 255));
+        imagecopy($destino, $logoCuadrado, intdiv($lado - $interior, 2), intdiv($lado - $interior, 2), 0, 0, $interior, $interior);
+
+        return $this->png($destino);
+    }
+
     private function lienzoCuadrado(GdImage $img, int $lado): GdImage
     {
         $ajustada = $this->ajustar($img, $lado, $lado);

@@ -79,6 +79,59 @@ class OrganizacionPlataformaController extends Controller
         ]);
     }
 
+    // ---------------------------------------------------------------- App Android de cada organización
+
+    public function appAndroid(string $uuid, \App\Support\ContextoOrganizacion $contexto): JsonResponse
+    {
+        $org = $this->buscar($uuid);
+        $app = $contexto->ejecutarEn($org, fn () => app(\App\Services\Plataforma\AppMovilService::class)->vigente());
+
+        return response()->json(['data' => $app?->describir() ?? ['disponible' => false]]);
+    }
+
+    public function publicarAppAndroid(Request $request, string $uuid): JsonResponse
+    {
+        $datos = $request->validate([
+            'apk' => ['required', 'file', 'max:' . (\App\Services\Plataforma\AppMovilService::TAMANO_MAXIMO / 1024)],
+            'version' => ['required', 'string', 'max:30'],
+        ]);
+        $app = app(\App\Services\Plataforma\AppMovilService::class)->publicar($this->buscar($uuid), $datos['apk']->getRealPath(), $datos['version'], $request->user());
+
+        return response()->json(['data' => $app->describir()], 201);
+    }
+
+    // ---------------------------------------------------------------- Módulos (solo plataforma)
+
+    public function modulos(string $uuid, \App\Support\ContextoOrganizacion $contexto): JsonResponse
+    {
+        $org = $this->buscar($uuid);
+
+        return response()->json(['data' => $contexto->ejecutarEn($org, fn () => app(\App\Services\Organizacion\ModuloService::class)->listado())]);
+    }
+
+    public function impactoModulo(Request $request, string $uuid, string $clave, \App\Support\ContextoOrganizacion $contexto): JsonResponse
+    {
+        abort_unless(\App\Support\Modulos\CatalogoModulos::existe($clave), 404);
+        $org = $this->buscar($uuid);
+
+        return response()->json(['data' => $contexto->ejecutarEn($org, fn () => app(\App\Services\Organizacion\ModuloService::class)->impacto($clave, $request->boolean('activar')))]);
+    }
+
+    public function cambiarModulo(Request $request, string $uuid, string $clave, \App\Support\ContextoOrganizacion $contexto): JsonResponse
+    {
+        abort_unless(\App\Support\Modulos\CatalogoModulos::existe($clave), 404);
+        $datos = $request->validate(['activo' => ['required', 'boolean'], 'cascada' => ['sometimes', 'boolean']]);
+        $org = $this->buscar($uuid);
+        $respuesta = $contexto->ejecutarEn($org, function () use ($clave, $datos, $request) {
+            $servicio = app(\App\Services\Organizacion\ModuloService::class);
+            $servicio->cambiar($clave, (bool) $datos['activo'], $request->user(), (bool) ($datos['cascada'] ?? false));
+
+            return ['data' => $servicio->listado(), 'modulos_activos' => $servicio->activos()];
+        });
+
+        return response()->json($respuesta + ['mensaje' => $datos['activo'] ? 'Módulo activado para la organización.' : 'Módulo desactivado. Sus datos se conservan.']);
+    }
+
     private function buscar(string $uuid): Organizacion
     {
         return Organizacion::query()->where('uuid', $uuid)->firstOrFail();

@@ -113,6 +113,8 @@ class MarcaService
             'version' => $version,
             // Multiempresa: la URL lleva la organización (los endpoints públicos no tienen sesión).
             'tema_url' => '/api/v1/organizacion/tema.css?v=' . rawurlencode($version) . '&org=' . rawurlencode($org->uuid),
+            // PWA propia de la organización (nombre, icono e inicio en su portal).
+            'manifest_url' => '/api/v1/organizacion/manifest.webmanifest?portal=' . rawurlencode($org->slug),
         ];
     }
 

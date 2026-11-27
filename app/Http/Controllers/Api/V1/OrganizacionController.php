@@ -76,6 +76,65 @@ class OrganizacionController extends Controller
         ]);
     }
 
+    /**
+     * Manifiesto de la PWA de la organización (multiempresa): su nombre, sus colores,
+     * su icono y como inicio SU portal de acceso. Público, como el resto de la marca.
+     */
+    public function manifest(Request $request): JsonResponse
+    {
+        return $this->enOrganizacionPedida($request, function () {
+            $org = app(OrganizacionService::class)->actual();
+            $publica = $this->marca->publica();
+            $conLogo = $this->marca->rutaLogo('principal') !== null;
+            $sello = rawurlencode((string) $publica['version']) . '&org=' . rawurlencode($org->uuid);
+            $iconos = $conLogo ? [
+                ['src' => "/api/v1/organizacion/icono/192?v={$sello}", 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => "/api/v1/organizacion/icono/512?v={$sello}", 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => "/api/v1/organizacion/icono/512?v={$sello}", 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ] : [
+                ['src' => '/pwa-icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/pwa-icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/pwa-icons/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ];
+            $portal = '/acceso/' . $org->slug;
+
+            return response()->json([
+                'id' => $portal,
+                'name' => $org->nombre_corto ? "{$org->nombre_corto} · {$org->nombre_sistema}" : $org->nombre,
+                'short_name' => mb_substr((string) ($org->nombre_corto ?: $org->nombre), 0, 12),
+                'description' => "{$org->nombre_sistema} de {$org->nombre}",
+                'lang' => 'es-MX', 'dir' => 'ltr',
+                'start_url' => $portal, 'scope' => '/',
+                'display' => 'standalone', 'orientation' => 'any',
+                'theme_color' => $publica['colores']['primario'] ?? '#0A7A3D',
+                'background_color' => '#FFFFFF',
+                'categories' => ['business', 'productivity'],
+                'icons' => $iconos,
+            ], 200, ['Content-Type' => 'application/manifest+json', 'Cache-Control' => 'no-cache']);
+        });
+    }
+
+    /** Icono cuadrado de la organización (PWA y app Android), generado desde su logo. */
+    public function icono(Request $request, int $lado): Response
+    {
+        abort_unless(in_array($lado, [48, 72, 96, 144, 192, 512], true), 404);
+
+        return $this->enOrganizacionPedida($request, function () use ($lado) {
+            $ruta = $this->marca->rutaLogo('principal');
+            abort_if($ruta === null, 404);
+            $png = \Illuminate\Support\Facades\Cache::remember(
+                \App\Support\CacheOrganizacion::clave('icono-app', "{$lado}-" . md5_file($ruta)),
+                now()->addDay(),
+                fn () => base64_encode(app(\App\Support\Marca\ProcesadorLogo::class)->icono(imagecreatefromstring((string) file_get_contents($ruta)), $lado)),
+            );
+
+            return response(base64_decode($png), 200, [
+                'Content-Type' => 'image/png', 'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => "default-src 'none'; sandbox", 'Cache-Control' => 'public, max-age=86400',
+            ]);
+        });
+    }
+
     /** Variantes del logo ACTIVO (públicas: el login y los correos las necesitan). */
     public function logo(Request $request, string $variante): BinaryFileResponse
     {

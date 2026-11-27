@@ -26,6 +26,9 @@ export default {
     restablecerMarca: () => http.post('/v1/organizacion/marca/restablecer'),
 
     modulos: () => http.get('/v1/organizacion/modulos'),
+    // Multiempresa: app Android PROPIA de la organización activa (solo la suya).
+    appAndroid: () => http.get('/v1/organizacion/app-android'),
+    urlDescargaAppAndroid: () => `${http.defaults.baseURL}/v1/organizacion/app-android/descargar`,
     impactoModulo: (clave, activar) => http.get(`/v1/organizacion/modulos/${clave}/impacto`, { params: { activar: activar ? 1 : 0 } }),
     cambiarModulo: (clave, activo, cascada = false) => http.patch(`/v1/organizacion/modulos/${clave}`, { activo, cascada }),
 

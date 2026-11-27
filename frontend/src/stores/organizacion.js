@@ -99,6 +99,9 @@ export const useOrganizacionStore = defineStore('organizacion', {
             if (typeof document === 'undefined') return;
             aplicarHojaDeTema(publica.tema_url);
             document.title = publica.nombre_corto || NOMBRE_INICIAL;
+            // Multiempresa: la PWA que se instala es la de ESTA organización.
+            const manifiesto = document.querySelector('link[rel="manifest"]');
+            if (manifiesto && publica.manifest_url) manifiesto.setAttribute('href', publica.manifest_url);
             const favicon = publica.logos?.favicon;
             document.querySelectorAll('link[rel="icon"]').forEach((enlace) => {
                 if (!enlace.dataset.original) enlace.dataset.original = enlace.getAttribute('href') || '';

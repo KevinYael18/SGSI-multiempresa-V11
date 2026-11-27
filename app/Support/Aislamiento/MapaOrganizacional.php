@@ -34,7 +34,7 @@ final class MapaOrganizacional
     public const MIXTAS = ['amenazas', 'vulnerabilidades', 'activity_log'];
 
     /** Ya organizacionales antes de la F4 (nacieron con organizacion_id). */
-    public const YA_ORGANIZACIONALES = ['organizacion_marcas', 'organizacion_modulos', 'roles', 'organizacion_membresias', 'organizacion_invitaciones', 'organizacion_controles'];
+    public const YA_ORGANIZACIONALES = ['organizacion_marcas', 'organizacion_modulos', 'roles', 'organizacion_membresias', 'organizacion_invitaciones', 'organizacion_controles', 'organizacion_apps'];
 
     /**
      * Relaciones que deben quedar DENTRO de la misma organización:

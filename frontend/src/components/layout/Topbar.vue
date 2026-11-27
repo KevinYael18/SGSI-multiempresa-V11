@@ -92,6 +92,11 @@
                 <span class="topbar__menu-icono"><AppIcon name="capas" :size="17" /></span>
                 <span class="topbar__menu-texto">Cambiar organización<small>{{ organizacion.activa?.nombre || 'Elige con cuál trabajar' }}</small></span>
               </RouterLink>
+              <!-- Multiempresa: la app Android de ESTA organización (si la plataforma la publicó). -->
+              <a v-if="appAndroid?.disponible" :href="organizacionApi.urlDescargaAppAndroid()" class="topbar__menu-item" role="menuitem" @click="cerrarMenu()">
+                <span class="topbar__menu-icono"><AppIcon name="descargar" :size="17" /></span>
+                <span class="topbar__menu-texto">Descargar app Android<small>Versión {{ appAndroid.version }} de {{ organizacion.nombreCorto }}</small></span>
+              </a>
               <!-- Multiempresa F9a: solo operadores de plataforma. -->
               <RouterLink v-if="auth.esOperador" :to="{ name: 'plataforma' }" class="topbar__menu-item" role="menuitem" @click="cerrarMenu()">
                 <span class="topbar__menu-icono"><AppIcon name="escudo" :size="17" /></span>
@@ -126,6 +131,7 @@
 
 <script setup>
 import { useOrganizacionStore } from '../../stores/organizacion';
+import organizacionApi from '../../api/organizacion';
 const organizacion = useOrganizacionStore();
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
@@ -166,6 +172,15 @@ function alClicFuera(e) {
     if (menuUsuario.value && refUsuario.value && !refUsuario.value.contains(e.target)) menuUsuario.value = false;
 }
 onMounted(() => document.addEventListener('click', alClicFuera));
+// App Android propia de la organización activa (opcional: sin ella no se muestra nada).
+const appAndroid = ref(null);
+onMounted(async () => {
+    try {
+        appAndroid.value = (await organizacionApi.appAndroid()).data.data;
+    } catch {
+        appAndroid.value = null;
+    }
+});
 onBeforeUnmount(() => document.removeEventListener('click', alClicFuera));
 
 watch(() => route.fullPath, () => {
