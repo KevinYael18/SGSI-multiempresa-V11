@@ -19,7 +19,10 @@ class UsuariosDemoSeeder extends Seeder
 
     public function run(): void
     {
-        $roles = Rol::query()->pluck('id', 'nombre');
+        // Multiempresa F2: roles (plantillas) de la organización de la instalación.
+        $principal = \App\Models\Organizacion::query()->where('slug', 'principal')->value('id');
+        $roles = Rol::query()->where('organizacion_id', $principal)->pluck('id', 'nombre');
+        $membresias = app(\App\Services\Organizacion\MembresiaService::class);
         $esEntornoDemo = app()->environment('local', 'testing');
 
         // Administrador: la contraseña viene de ADMIN_PASSWORD. El valor demo solo
@@ -30,7 +33,7 @@ class UsuariosDemoSeeder extends Seeder
         if ($passwordAdmin === null) {
             $this->command?->warn('ADMIN_PASSWORD no está definida: no se creó el Administrador. Ejecute `php artisan sgsi:crear-admin`.');
         } else {
-            Usuario::query()->firstOrCreate(
+            $admin = Usuario::query()->firstOrCreate(
                 ['email' => 'admin@uptex.edu.mx'],
                 [
                     'nombre' => 'Admin UPTex',
@@ -39,6 +42,7 @@ class UsuariosDemoSeeder extends Seeder
                     'estado' => 'activo',
                 ]
             );
+            $membresias->asegurar($admin, Rol::query()->findOrFail($roles['Administrador']));
         }
 
         // Los demás usuarios demo SOLO se crean en entorno local/testing. En producción
@@ -53,7 +57,7 @@ class UsuariosDemoSeeder extends Seeder
             ];
 
             foreach ($usuarios as $u) {
-                Usuario::query()->firstOrCreate(
+                $usuario = Usuario::query()->firstOrCreate(
                     ['email' => $u['email']],
                     [
                         'nombre' => $u['nombre'],
@@ -62,6 +66,7 @@ class UsuariosDemoSeeder extends Seeder
                         'estado' => 'activo',
                     ]
                 );
+                $membresias->asegurar($usuario, Rol::query()->findOrFail($roles[$u['rol']]));
             }
         }
     }

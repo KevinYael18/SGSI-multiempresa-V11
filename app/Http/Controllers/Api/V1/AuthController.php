@@ -148,6 +148,10 @@ class AuthController extends Controller
         // Multiempresa F1 (diseño §11.3): con una sola membresía operable la
         // organización se activa sola; con varias, la SPA muestra el selector.
         $membresia = app(SelectorOrganizacion::class)->activarTrasInicioSesion($request, $usuario);
+        // F2: la respuesta lleva el rol y los permisos de la membresía activa.
+        if ($membresia !== null) {
+            app(ContextoOrganizacion::class)->establecer($membresia->organizacion, $membresia);
+        }
 
         return RespuestaSesion::crear($request, $usuario, $membresia);
     }

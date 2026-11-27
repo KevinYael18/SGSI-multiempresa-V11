@@ -104,9 +104,9 @@ class DashboardService
     {
         $base = $this->kpisGenerales();
 
-        return match ($usuario->rol->nombre) {
-            'Administrador' => $base + ['vista' => 'administrador_completa'],
-            'Director' => [
+        return match ($usuario->rolActivo()?->clave_sistema) {
+            \App\Support\Roles\PlantillasRoles::ADMINISTRADOR => $base + ['vista' => 'administrador_completa'],
+            \App\Support\Roles\PlantillasRoles::DIRECTOR => [
                 'cumplimiento_iso' => $base['cumplimiento_iso'],
                 'riesgos_criticos' => $base['riesgos_criticos'],
                 'incidentes_abiertos' => $base['incidentes_abiertos'],
@@ -115,7 +115,7 @@ class DashboardService
                 'computadoras_total' => $base['computadoras_total'],
                 'vista' => 'director_ejecutiva',
             ],
-            'Auditor' => [
+            \App\Support\Roles\PlantillasRoles::AUDITOR => [
                 'auditorias_en_curso' => $base['auditorias_en_curso'],
                 'documentos_proximos_a_vencer' => $base['documentos_proximos_a_vencer'],
                 'no_conformidades_abiertas' => $base['no_conformidades_abiertas'],
@@ -123,7 +123,7 @@ class DashboardService
                 'controles_pendientes' => $base['controles_pendientes'],
                 'vista' => 'auditor_seguimiento',
             ],
-            'Responsable SGSI' => [
+            \App\Support\Roles\PlantillasRoles::RESPONSABLE_SGSI => [
                 'cumplimiento_iso' => $base['cumplimiento_iso'],
                 'cumplimiento_por_categoria' => $base['cumplimiento_por_categoria'],
                 'riesgos_criticos' => $base['riesgos_criticos'],
@@ -137,7 +137,7 @@ class DashboardService
                 'computadoras_software_pendiente' => $base['computadoras_software_pendiente'],
                 'vista' => 'sgsi_operativa',
             ],
-            'Responsable de Activo' => [
+            \App\Support\Roles\PlantillasRoles::RESPONSABLE_ACTIVO => [
                 'activos_totales' => $base['activos_totales'],
                 'incidentes_abiertos' => $base['incidentes_abiertos'],
                 'computadoras_total' => $base['computadoras_total'],

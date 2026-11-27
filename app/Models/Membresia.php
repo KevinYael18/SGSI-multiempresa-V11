@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Pertenencia de una identidad global (`usuarios`) a una organización, con su
  * rol y su estado (diseño multiempresa §11.1, ADR-02).
  *
- * F1 (ADR-24): `rol_id` es una FK simple y la autorización sigue usando
- * `usuarios.rol_id`; esta tabla se mantiene sincronizada desde App\Models\Usuario.
+ * F2 (ADR-24): `rol_id` es FK COMPUESTA con la organización (MT-03B) y la
+ * autorización usa el rol de la membresía activa. Rol y estado solo cambian
+ * con App\Services\Organizacion\MembresiaService.
  * `organizacion_id` y `usuario_id` son inmutables una vez creada la fila.
  */
 class Membresia extends Model
@@ -68,5 +69,27 @@ class Membresia extends Model
     public function estaActiva(): bool
     {
         return $this->estado === EstadoMembresia::Activa;
+    }
+
+    /** @var list<string>|null */
+    private ?array $clavesPermisosCache = null;
+
+    /**
+     * Claves de permiso del rol de esta membresía. Se memorizan en la INSTANCIA:
+     * la membresía se carga de nuevo en cada petición (ResolverOrganizacionActiva),
+     * así que un cambio de permisos del rol surte efecto en la siguiente.
+     *
+     * @return list<string>
+     */
+    public function clavesPermisos(): array
+    {
+        if ($this->clavesPermisosCache !== null) {
+            return $this->clavesPermisosCache;
+        }
+        $rol = $this->rol;
+
+        return $this->clavesPermisosCache = $rol === null ? [] : ($rol->relationLoaded('permisos')
+            ? $rol->permisos->pluck('clave')->values()->all()
+            : $rol->permisos()->pluck('clave')->all());
     }
 }

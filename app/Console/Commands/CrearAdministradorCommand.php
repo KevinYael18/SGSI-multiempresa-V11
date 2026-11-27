@@ -45,7 +45,10 @@ class CrearAdministradorCommand extends Command
             return self::FAILURE;
         }
 
-        $rolAdmin = Rol::query()->where('nombre', 'Administrador')->first();
+        // Multiempresa F2: rol de administrador (por clave) de la organización de la instalación.
+        $principal = \App\Models\Organizacion::query()->where('slug', 'principal')->value('id');
+        $rolAdmin = Rol::query()->where('organizacion_id', $principal)
+            ->where('clave_sistema', \App\Support\Roles\PlantillasRoles::ADMINISTRADOR)->first();
 
         if ($rolAdmin === null) {
             $this->error('El rol "Administrador" no existe. Ejecute primero: php artisan db:seed --class=RolesPermisosSeeder');
@@ -62,6 +65,8 @@ class CrearAdministradorCommand extends Command
                 'estado' => 'activo',
             ]
         );
+
+        app(\App\Services\Organizacion\MembresiaService::class)->asegurar($usuario, $rolAdmin);
 
         $this->info("Administrador listo: {$usuario->email} (uuid {$usuario->uuid}).");
 

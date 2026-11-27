@@ -23,7 +23,13 @@ class RiesgoCriticoDetectado implements GeneraNotificacion
 
     public function destinatarios(): Collection
     {
-        return Usuario::query()->whereHas('rol', fn ($q) => $q->where('nombre', 'Responsable SGSI'))->get();
+        // Multiempresa F2: miembros ACTIVOS de la organización actual con el rol de sistema
+        // responsable_sgsi (por clave, no por nombre). Destinatarios por organización: F7.
+        $organizacionId = app(\App\Services\Organizacion\OrganizacionService::class)->actual()->id;
+
+        return Usuario::query()->whereHas('membresias', fn ($m) => $m->where('organizacion_id', $organizacionId)
+            ->where('estado', \App\Enums\EstadoMembresia::Activa->value)
+            ->whereHas('rol', fn ($q) => $q->where('clave_sistema', \App\Support\Roles\PlantillasRoles::RESPONSABLE_SGSI)))->get();
     }
 
     public function notificacion(): Notification

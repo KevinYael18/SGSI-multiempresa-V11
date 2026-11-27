@@ -22,7 +22,8 @@ class StoreUsuarioRequest extends FormRequest
             'email' => ['required', 'email', 'max:150', 'unique:usuarios,email'],
             // Misma política que «Mi perfil» y la recuperación (bcrypt solo usa 72 bytes: máx. 255).
             'password' => ['required', 'string', 'max:255', \Illuminate\Validation\Rules\Password::min(12)->letters()->mixedCase()->numbers()],
-            'rol_id' => ['required', 'exists:roles,id'],
+            // Multiempresa F2: solo roles de la organización activa (un id de otra organización → 422).
+            'rol_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('roles', 'id')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())],
         ];
     }
 }

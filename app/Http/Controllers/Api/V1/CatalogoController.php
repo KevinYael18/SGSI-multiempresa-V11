@@ -65,7 +65,7 @@ class CatalogoController extends Controller
         // El rol Consulta (solo lectura) no necesita los correos institucionales:
         // recibe únicamente id y nombre. Los demás roles los usan en los selectores
         // de responsable/auditor.
-        $columnas = $user->rol->nombre === 'Consulta'
+        $columnas = $user->tieneRolSistema(\App\Support\Roles\PlantillasRoles::CONSULTA)
             ? ['id', 'nombre']
             : ['id', 'nombre', 'email'];
 

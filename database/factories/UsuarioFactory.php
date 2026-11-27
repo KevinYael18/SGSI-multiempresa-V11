@@ -23,4 +23,23 @@ class UsuarioFactory extends Factory
             'estado' => 'activo',
         ];
     }
+
+    /**
+     * Multiempresa F2: cada usuario de fábrica recibe su membresía en la
+     * organización de su rol (equivale al backfill de la F1 para los datos
+     * existentes). El estado de la membresía sigue al de la cuenta.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Usuario $usuario) {
+            $rol = \App\Models\Rol::query()->find($usuario->rol_id);
+            if ($rol === null) {
+                return;
+            }
+            $membresia = app(\App\Services\Organizacion\MembresiaService::class)->asegurar($usuario, $rol);
+            if (($usuario->estado?->value ?? $usuario->estado) === 'suspendido') {
+                $membresia->forceFill(['estado' => \App\Enums\EstadoMembresia::Suspendida])->save();
+            }
+        });
+    }
 }

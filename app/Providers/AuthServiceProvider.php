@@ -81,8 +81,15 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('ia.conocimiento', fn (Usuario $u) => $u->tienePermiso('ia.conocimiento'));
         Gate::define('ia.administrar', fn (Usuario $u) => $u->tienePermiso('ia.administrar'));
 
+        // Multiempresa F2 (diseño §12, ADR-03/04): el administrador DE LA ORGANIZACIÓN
+        // ACTIVA (clave_sistema, nunca el nombre visible) tiene todas las capacidades
+        // organizacionales, pero nunca las de plataforma (`plataforma.*`).
         Gate::before(function (Usuario $usuario, string $ability) {
-            return $usuario->rol->nombre === 'Administrador' ? true : null;
+            if (str_starts_with($ability, 'plataforma.')) {
+                return null;
+            }
+
+            return $usuario->esAdministradorDeOrganizacion() ? true : null;
         });
 
         // Módulo «Mi perfil»: limitadores con NOMBRE y clave propia por acción y

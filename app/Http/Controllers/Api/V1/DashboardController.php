@@ -62,7 +62,7 @@ class DashboardController extends Controller
             'auditorias_por_estado' => fn () => $this->service->auditoriasPorEstado(),
             'computadoras_por_laboratorio' => fn () => $request->user()->can('inventario.ver') ? $this->service->computadorasPorLaboratorio() : [],
             // La bitácora solo la ve el Administrador (misma regla que el módulo Bitácora).
-            'actividad_reciente' => fn () => $request->user()->rol?->nombre === 'Administrador' ? $this->service->actividadReciente() : [],
+            'actividad_reciente' => fn () => $request->user()->esAdministradorDeOrganizacion() ? $this->service->actividadReciente() : [],
         ];
         $disponibles = $this->modulos->filtrarIndicadores($series);
         $datos = [];

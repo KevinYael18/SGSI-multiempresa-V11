@@ -308,7 +308,9 @@ it('MEM-07: una membresía revocada no se reactiva por un cambio en la cuenta', 
     $beto->rol_id = $this->rolConsulta->id;
     $beto->save();
 
-    expect($m->fresh())->estado->toBe(EstadoMembresia::Revocada)->rol_id->toBe($this->rolConsulta->id);
+    // F2: la membresía es la fuente de verdad; un cambio en la cuenta (incluido el
+    // espejo heredado usuarios.rol_id) no la modifica ni la reactiva.
+    expect($m->fresh())->estado->toBe(EstadoMembresia::Revocada)->rol_id->toBe($this->rolAuditor->id);
 });
 
 it('la organización y el usuario de una membresía son inmutables', function () {

@@ -105,7 +105,7 @@ class ReporteService
             'generado_el' => now(config('sgsi.reportes.zona_horaria')),
             'generado_por' => [
                 'nombre' => $usuario?->nombre ?? 'Sistema',
-                'rol' => $usuario?->rol?->nombre ?? '—',
+                'rol' => $usuario?->rolActivo()?->nombre ?? '—',
             ],
             'logo' => $this->logoDataUri($marca['logo']),
             'marca' => $marca,

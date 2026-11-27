@@ -11,18 +11,25 @@ class UsuarioResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        // Multiempresa F2: rol y permisos de la MEMBRESÍA de esta persona en la
+        // organización activa (nunca el rol heredado de usuarios.rol_id). Sin
+        // contexto organizacional (p. ej. falta elegir organización): sin rol.
+        $organizacionId = app(\App\Support\ContextoOrganizacion::class)->id();
+        $membresia = $this->resource->membresiaEn($organizacionId);
+        $rol = $membresia?->rol;
+
         return [
             'uuid' => $this->uuid,
             'nombre' => $this->nombre,
             'email' => $this->email,
-            'rol' => $this->whenLoaded('rol', fn () => $this->rol->nombre),
+            'rol' => $rol?->nombre,
+            'rol_clave' => $rol?->clave_sistema,
+            'rol_id' => $rol?->id,
             // Usado por el frontend SOLO para mostrar/ocultar UI (nunca para
             // autorizar de verdad — eso vive en las Policies del backend).
-            'permisos' => $this->whenLoaded(
-                'rol',
-                fn () => $this->rol->relationLoaded('permisos') ? $this->rol->permisos->pluck('clave') : []
-            ),
+            'permisos' => $membresia?->estaActiva() ? $membresia->clavesPermisos() : [],
             'estado' => $this->estado->value,
+            'estado_membresia' => $membresia?->estado?->value,
             'ultimo_acceso' => $this->ultimo_acceso?->toIso8601String(),
             // Verificación en dos pasos activa (nunca se expone el secreto).
             'dos_factores' => $this->tieneDosFactores(),

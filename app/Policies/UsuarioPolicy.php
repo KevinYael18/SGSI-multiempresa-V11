@@ -21,19 +21,26 @@ class UsuarioPolicy
         return $actor->tienePermiso('usuarios.editar') && !self::esAdministrador($objetivo);
     }
 
-    /** Solo un Administrador puede otorgar el rol Administrador (escalamiento vertical). */
+    /**
+     * Solo un administrador de la organización puede otorgar el rol de
+     * administrador (escalamiento vertical). Por clave_sistema, nunca por nombre.
+     * Que el rol sea DE la organización activa lo valida la request (y la FK compuesta).
+     */
     public static function puedeAsignarRol(Usuario $actor, mixed $rolId): bool
     {
-        if ($rolId === null || $rolId === '' || self::esAdministrador($actor)) {
+        if ($rolId === null || $rolId === '' || $actor->esAdministradorDeOrganizacion()) {
             return true;
         }
 
-        return \App\Models\Rol::query()->whereKey($rolId)->value('nombre') !== 'Administrador';
+        return \App\Models\Rol::query()->whereKey($rolId)->value('clave_sistema') !== \App\Support\Roles\PlantillasRoles::ADMINISTRADOR;
     }
 
+    /** ¿La persona es administradora EN LA ORGANIZACIÓN ACTIVA? (rol de su membresía allí). */
     public static function esAdministrador(Usuario $usuario): bool
     {
-        return $usuario->rol?->nombre === 'Administrador';
+        $organizacionId = app(\App\Support\ContextoOrganizacion::class)->id();
+
+        return (bool) $usuario->membresiaEn($organizacionId)?->rol?->esAdministrador();
     }
 
     public function suspender(Usuario $actor, Usuario $objetivo): bool

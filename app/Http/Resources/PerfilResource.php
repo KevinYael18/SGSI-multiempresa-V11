@@ -20,7 +20,7 @@ class PerfilResource extends JsonResource
         $base = (new UsuarioResource($this->resource))->toArray($request);
 
         return array_merge($base, [
-            'rol_descripcion' => $this->whenLoaded('rol', fn () => $this->rol->descripcion),
+            'rol_descripcion' => $this->resource->membresiaEn(app(\App\Support\ContextoOrganizacion::class)->id())?->rol?->descripcion,
             'creado_en' => $this->created_at?->toIso8601String(),
             'actualizado_en' => $this->updated_at?->toIso8601String(),
             'departamentos' => $this->whenLoaded(

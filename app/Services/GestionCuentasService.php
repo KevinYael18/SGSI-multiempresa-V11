@@ -28,8 +28,12 @@ class GestionCuentasService
         if ($objetivo->is($administrador)) {
             throw ValidationException::withMessages(['usuario' => 'No puedes suspender tu propia cuenta.']);
         }
-        if ($objetivo->rol?->nombre === 'Administrador' && self::administradoresActivos() <= 1) {
-            throw ValidationException::withMessages(['usuario' => 'No se puede suspender al único Administrador activo.']);
+        // Multiempresa F2: suspensión GLOBAL (solo el operador de plataforma). Nunca
+        // deja una organización sin su único administrador activo.
+        foreach ($objetivo->membresias()->with('rol')->where('estado', 'activa')->get() as $membresia) {
+            if ($membresia->rol?->esAdministrador() && \App\Services\Organizacion\MembresiaService::administradoresActivos((int) $membresia->organizacion_id) <= 1) {
+                throw ValidationException::withMessages(['usuario' => 'No se puede suspender la cuenta del único administrador activo de una organización.']);
+            }
         }
 
         return DB::transaction(function () use ($objetivo, $administrador, $motivo) {
@@ -77,11 +81,6 @@ class GestionCuentasService
 
             return $objetivo->fresh();
         });
-    }
-
-    public static function administradoresActivos(): int
-    {
-        return Usuario::query()->where('estado', 'activo')->whereHas('rol', fn ($q) => $q->where('nombre', 'Administrador'))->count();
     }
 
     /** Cierra sesiones web y revoca tokens de una cuenta (p. ej. tras restablecer su contraseña). */

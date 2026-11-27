@@ -74,6 +74,13 @@ Route::prefix('v1')->group(function () {
                 ->middleware('throttle:30,1');
         });
 
+        // Multiempresa F2 (ADR-04): plataforma. Solo operadores activos con 2FA; sin
+        // organización activa y sin Gate::before organizacional.
+        Route::prefix('plataforma')->middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\EsOperadorPlataforma::class, 'throttle:60,1'])->group(function () {
+            Route::post('/usuarios/{uuid}/suspender', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'suspender'])->whereUuid('uuid');
+            Route::post('/usuarios/{uuid}/reactivar', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'reactivar'])->whereUuid('uuid');
+        });
+
         // AsegurarCuentaActiva: una cuenta suspendida pierde el acceso en su
         // siguiente petición, aunque tenga una sesión o token emitidos antes.
         // ResolverOrganizacionActiva (multiempresa F1, ADR-06): toda ruta de negocio
@@ -266,6 +273,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/usuarios', [UsuarioController::class, 'store']);
         Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update']);
         Route::patch('/usuarios/{usuario}/suspender', [UsuarioController::class, 'suspender']);
+        Route::patch('/usuarios/{usuario}/revocar', [UsuarioController::class, 'revocar']);
         Route::patch('/usuarios/{usuario}/2fa/restablecer', [DosFactoresController::class, 'restablecer']);
 
         Route::get('/roles', [RolController::class, 'index']);

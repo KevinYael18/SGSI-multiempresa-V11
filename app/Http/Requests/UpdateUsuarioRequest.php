@@ -21,7 +21,8 @@ class UpdateUsuarioRequest extends FormRequest
             'nombre' => ['sometimes', 'string', 'max:150'],
             'email' => ['sometimes', 'email', 'max:150', Rule::unique('usuarios', 'email')->ignore($this->route('usuario')->id)],
             'password' => ['sometimes', 'nullable', 'string', 'max:255', \Illuminate\Validation\Rules\Password::min(12)->letters()->mixedCase()->numbers()],
-            'rol_id' => ['sometimes', 'exists:roles,id'],
+            // Multiempresa F2: solo roles de la organización activa (un id de otra organización → 422).
+            'rol_id' => ['sometimes', 'integer', \Illuminate\Validation\Rule::exists('roles', 'id')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())],
         ];
     }
 }

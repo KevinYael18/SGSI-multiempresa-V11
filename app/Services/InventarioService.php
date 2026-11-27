@@ -38,7 +38,7 @@ class InventarioService
     {
         $consulta = Computadora::query();
 
-        if ($usuario->rol?->nombre === 'Consulta') {
+        if ($usuario->tieneRolSistema(\App\Support\Roles\PlantillasRoles::CONSULTA)) {
             $departamentos = $usuario->departamentosConAlcance()->pluck('departamentos.id');
             $consulta->whereHas('activo', fn ($q) => $q->whereIn('departamento_id', $departamentos));
         }

@@ -24,7 +24,7 @@ class ActivoPolicy
             return false;
         }
 
-        if ($actor->rol->nombre === 'Consulta') {
+        if ($actor->tieneRolSistema(\App\Support\Roles\PlantillasRoles::CONSULTA)) {
             return $actor->departamentosConAlcance()->where('departamentos.id', $activo->departamento_id)->exists();
         }
 

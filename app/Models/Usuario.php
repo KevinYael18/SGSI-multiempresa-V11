@@ -72,22 +72,61 @@ class Usuario extends Authenticatable
     }
 
     /**
-     * Guardado atómico: la sincronización de la membresía (booted) ocurre en la
-     * MISMA transacción que el alta o el cambio del usuario (plan F1, ADR-24).
+     * Multiempresa F2 (ADR-02, ADR-03): la autorización usa la membresía de la
+     * organización ACTIVA. `usuarios.rol_id` queda como espejo heredado de la
+     * membresía de la organización principal (solo para rollback; lo escribe
+     * MembresiaService). La sincronización usuario → membresía de la F1 se retiró.
      */
-    public function save(array $options = []): bool
+    public function membresiaActiva(): ?Membresia
     {
-        return \Illuminate\Support\Facades\DB::transaction(fn () => parent::save($options));
+        $membresia = app(\App\Support\ContextoOrganizacion::class)->membresia();
+
+        return $membresia !== null && (int) $membresia->usuario_id === (int) $this->id ? $membresia : null;
     }
 
-    protected static function booted(): void
+    /** Membresía de esta identidad en una organización (cualquier estado), con su rol. */
+    public function membresiaEn(?int $organizacionId): ?Membresia
     {
-        static::created(fn (Usuario $usuario) => app(\App\Services\Organizacion\SincronizacionMembresiaPrincipal::class)->alCrear($usuario));
-        static::updated(function (Usuario $usuario) {
-            if ($usuario->wasChanged(['rol_id', 'estado'])) {
-                app(\App\Services\Organizacion\SincronizacionMembresiaPrincipal::class)->alActualizar($usuario);
-            }
-        });
+        if ($organizacionId === null) {
+            return null;
+        }
+        $activa = $this->membresiaActiva();
+        if ($activa !== null && (int) $activa->organizacion_id === $organizacionId) {
+            return $activa;
+        }
+
+        return $this->relationLoaded('membresias')
+            ? $this->membresias->firstWhere('organizacion_id', $organizacionId)
+            : $this->membresias()->with('rol')->where('organizacion_id', $organizacionId)->first();
+    }
+
+    /** Rol de la membresía activa (null sin contexto o con la membresía no activa). */
+    public function rolActivo(): ?Rol
+    {
+        $membresia = $this->membresiaActiva();
+
+        return $membresia?->estaActiva() ? $membresia->rol : null;
+    }
+
+    public function tieneRolSistema(string $claveSistema): bool
+    {
+        return $this->rolActivo()?->clave_sistema === $claveSistema;
+    }
+
+    public function operador(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(OperadorPlataforma::class);
+    }
+
+    /** Operador de plataforma ACTIVO (ADR-04). No implica ningún permiso organizacional. */
+    public function esOperadorPlataforma(): bool
+    {
+        return OperadorPlataforma::query()->where('usuario_id', $this->id)->where('activo', true)->exists();
+    }
+
+    public function esAdministradorDeOrganizacion(): bool
+    {
+        return $this->tieneRolSistema(\App\Support\Roles\PlantillasRoles::ADMINISTRADOR);
     }
 
     public function departamentosConAlcance(): BelongsToMany
@@ -110,9 +149,16 @@ class Usuario extends Authenticatable
         return $this->hasMany(Notificacion::class);
     }
 
+    /**
+     * Permiso de la membresía ACTIVA (diseño §12). Sin contexto o con la
+     * membresía no activa devuelve false (fail-closed). Los permisos nunca se
+     * suman entre organizaciones.
+     */
     public function tienePermiso(string $clave): bool
     {
-        return $this->rol->permisos()->where('clave', $clave)->exists();
+        $membresia = $this->membresiaActiva();
+
+        return $membresia !== null && $membresia->estaActiva() && in_array($clave, $membresia->clavesPermisos(), true);
     }
 
     public function bloqueado(): bool

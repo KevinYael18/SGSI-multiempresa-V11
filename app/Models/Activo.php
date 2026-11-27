@@ -40,7 +40,7 @@ class Activo extends Model
      */
     public function scopeVisiblePara(Builder $query, ?Usuario $usuario): Builder
     {
-        if ($usuario !== null && $usuario->rol?->nombre === 'Consulta') {
+        if ($usuario !== null && $usuario->tieneRolSistema(\App\Support\Roles\PlantillasRoles::CONSULTA)) {
             $query->whereIn($query->qualifyColumn('departamento_id'), $usuario->departamentosConAlcance()->pluck('departamentos.id'));
         }
 

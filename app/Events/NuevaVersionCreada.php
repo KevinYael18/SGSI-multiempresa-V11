@@ -31,8 +31,13 @@ class NuevaVersionCreada implements RegistraBitacora, GeneraNotificacion
     public function destinatarios(): Collection
     {
         // Notifica a quienes tienen permiso de aprobar documentos.
+        // Multiempresa F2: permiso del rol de la MEMBRESÍA activa en la organización actual.
+        $organizacionId = app(\App\Services\Organizacion\OrganizacionService::class)->actual()->id;
+
         return Usuario::query()
-            ->whereHas('rol.permisos', fn ($q) => $q->where('clave', 'documentos.editar'))
+            ->whereHas('membresias', fn ($m) => $m->where('organizacion_id', $organizacionId)
+                ->where('estado', \App\Enums\EstadoMembresia::Activa->value)
+                ->whereHas('rol.permisos', fn ($q) => $q->where('clave', 'documentos.editar')))
             ->get();
     }
 

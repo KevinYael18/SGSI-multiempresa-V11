@@ -39,9 +39,9 @@ final class AIAccessControl
 
     public function puede(Usuario $usuario, string $permiso): bool
     {
-        $clave = $usuario->id . '|' . $permiso;
+        $clave = ($usuario->membresiaActiva()?->organizacion_id ?? 0) . '|' . $usuario->id . '|' . $permiso;
 
-        return $this->cache[$clave] ??= $usuario->rol?->nombre === 'Administrador' || $usuario->tienePermiso($permiso);
+        return $this->cache[$clave] ??= $usuario->esAdministradorDeOrganizacion() || $usuario->tienePermiso($permiso);
     }
 
     public function exigir(Usuario $usuario, string $permiso, string $accion): void
@@ -81,7 +81,7 @@ final class AIAccessControl
      */
     public function acotarActivos(Usuario $usuario, Builder $consulta, string $columnaDepartamento = 'departamento_id'): Builder
     {
-        if ($usuario->rol?->nombre === 'Consulta') {
+        if ($usuario->tieneRolSistema(\App\Support\Roles\PlantillasRoles::CONSULTA)) {
             $consulta->whereIn($columnaDepartamento, $usuario->departamentosConAlcance()->pluck('departamentos.id'));
         }
 

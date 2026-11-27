@@ -444,7 +444,7 @@ SISTEMA;
      */
     public function decidir(Usuario $usuario, IaAnalisis $analisis, string $decision, array $elementosAplicados = []): IaAnalisis
     {
-        if ($analisis->usuario_id !== $usuario->id && $usuario->rol?->nombre !== 'Administrador') {
+        if ($analisis->usuario_id !== $usuario->id && !$usuario->esAdministradorDeOrganizacion()) {
             throw new AutorizacionInsuficienteException('decidir sobre una propuesta de otro usuario');
         }
 
