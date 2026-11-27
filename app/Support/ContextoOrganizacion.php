@@ -20,13 +20,16 @@ use App\Models\Organizacion;
  * enviado por el cliente.
  *
  * F1: los modelos de dominio todavía no se filtran por organización (F3–F5).
- * `sinContexto()` (solo plataforma) llega con el panel de plataforma (F9a).
+ * F3: `comoPlataforma()` es el `sinContexto()` del diseño (solo plataforma, consola y migraciones).
  */
 final class ContextoOrganizacion
 {
     private ?Organizacion $organizacion = null;
 
     private ?Membresia $membresia = null;
+
+    /** Modo plataforma (F3): sin filtro de organización. Solo dentro de comoPlataforma(). */
+    private bool $plataforma = false;
 
     public function establecer(Organizacion $organizacion, ?Membresia $membresia = null): void
     {
@@ -41,6 +44,7 @@ final class ContextoOrganizacion
     {
         $this->organizacion = null;
         $this->membresia = null;
+        $this->plataforma = false;
     }
 
     public function tieneContexto(): bool
@@ -63,6 +67,34 @@ final class ContextoOrganizacion
         return $this->organizacion?->id;
     }
 
+    public function esPlataforma(): bool
+    {
+        return $this->plataforma;
+    }
+
+    /**
+     * Ejecuta `$fn` en MODO PLATAFORMA (diseño §13.1 `sinContexto()`): las
+     * consultas de modelos aislados no se filtran y se pueden crear registros
+     * GLOBALES de los modelos mixtos. Solo para App\Plataforma\*, seeders,
+     * migraciones y el comando de integridad (prueba de arquitectura). Se restaura
+     * el estado anterior aunque falle.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     */
+    public function comoPlataforma(callable $fn): mixed
+    {
+        [$anterior, $organizacion, $membresia] = [$this->plataforma, $this->organizacion, $this->membresia];
+        [$this->plataforma, $this->organizacion, $this->membresia] = [true, null, null];
+        try {
+            return $fn();
+        } finally {
+            [$this->plataforma, $this->organizacion, $this->membresia] = [$anterior, $organizacion, $membresia];
+        }
+    }
+
     /** Organización activa o excepción: nunca «todas» (fail-closed). */
     public function exigir(): Organizacion
     {
@@ -80,13 +112,13 @@ final class ContextoOrganizacion
      */
     public function ejecutarEn(Organizacion $organizacion, callable $fn, ?Membresia $membresia = null): mixed
     {
-        [$anterior, $membresiaAnterior] = [$this->organizacion, $this->membresia];
+        [$anterior, $membresiaAnterior, $plataformaAnterior] = [$this->organizacion, $this->membresia, $this->plataforma];
         $this->establecer($organizacion, $membresia);
+        $this->plataforma = false; // dentro de una organización, siempre filtrado
         try {
             return $fn();
         } finally {
-            $this->organizacion = $anterior;
-            $this->membresia = $membresiaAnterior;
+            [$this->organizacion, $this->membresia, $this->plataforma] = [$anterior, $membresiaAnterior, $plataformaAnterior];
         }
     }
 }
