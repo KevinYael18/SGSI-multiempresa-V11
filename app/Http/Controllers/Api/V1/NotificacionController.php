@@ -39,6 +39,27 @@ class NotificacionController extends Controller
     }
 
     #[OA\Patch(path: '/api/v1/notificaciones/{notificacion}/leida', tags: ['Notificaciones'], summary: 'Marca una notificación propia como leída')]
+    /**
+     * Multiempresa F7 (NOT-02): avisos sin leer en CADA organización de la persona,
+     * solo el número (nunca el contenido de otra organización).
+     */
+    public function resumenOrganizaciones(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+        $contexto = app(\App\Support\ContextoOrganizacion::class);
+        $activa = $contexto->id();
+
+        $resumen = $usuario->membresiasOperables()->map(fn (\App\Models\Membresia $m) => [
+            'organizacion' => $m->organizacion->uuid,
+            'nombre' => $m->organizacion->nombre_corto ?: $m->organizacion->nombre,
+            'activa' => (int) $m->organizacion_id === $activa,
+            'no_leidas' => $contexto->ejecutarEn($m->organizacion, fn () => Notificacion::query()
+                ->where('usuario_id', $usuario->id)->where('leida', false)->count()),
+        ])->values();
+
+        return response()->json(['data' => $resumen]);
+    }
+
     public function marcarLeida(MarcarLeidaRequest $request, Notificacion $notificacion): JsonResponse
     {
         return ApiResponse::item(new NotificacionResource($this->service->marcarLeida($notificacion)));

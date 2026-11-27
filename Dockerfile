@@ -105,7 +105,9 @@ RUN sed -i "s/use App\\\\Models\\\\User;/use App\\\\Models\\\\Usuario as User;/"
 #     casos, y sin esto las rutas /api/v1 no tienen sesión disponible,
 #     fallando con "Session store not set on request." en el login.
 RUN sed -i '/function (Middleware \$middleware): void {/a\        $middleware->statefulApi();' bootstrap/app.php
-RUN sed -i '/\$middleware->statefulApi();/a\        $middleware->trustProxies(at: '"'"'*'"'"');' bootstrap/app.php
+# Multiempresa F7 (ADR-22): ningún proxy de confianza por defecto; el CIDR real
+# (TRUSTED_PROXIES) lo fija RepositoryServiceProvider con la configuración cargada.
+RUN sed -i '/\$middleware->statefulApi();/a\        $middleware->trustProxies(at: []);' bootstrap/app.php
 
 # 6d) Laravel trae 'timezone' => 'UTC' de fábrica en config/app.php —
 #     eso hacía que now() del backend corriera 6 horas adelantado
@@ -118,7 +120,7 @@ RUN sed -i "s#'timezone' => 'UTC',#'timezone' => 'America/Mexico_City',#" config
 #     esqueleto cambia esas líneas, la imagen se construiría SIN sesión en la
 #     API (login roto) o con otra zona horaria. Se verifica y se detiene el build.
 RUN grep -q 'statefulApi()' bootstrap/app.php \
-    && grep -q "trustProxies(at: '\*')" bootstrap/app.php \
+    && grep -q "trustProxies(at: \[\])" bootstrap/app.php \
     && grep -q 'Usuario as User' config/auth.php \
     && grep -q "'timezone' => 'America/Mexico_City'" config/app.php \
     && grep -q 'App\\Providers\\AuthServiceProvider::class' bootstrap/providers.php \

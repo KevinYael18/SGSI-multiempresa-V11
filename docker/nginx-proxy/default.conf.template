@@ -106,7 +106,8 @@ server {
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # F7 (ADR-22): se SOBRESCRIBE con la IP real del par TCP (el cliente no puede inyectar otra).
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         # Host con puerto (p. ej. localhost:8443) para que Laravel genere URLs correctas.
         proxy_set_header X-Forwarded-Host $http_host;
@@ -120,7 +121,8 @@ server {
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # F7 (ADR-22): se SOBRESCRIBE con la IP real del par TCP (el cliente no puede inyectar otra).
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         # Host con puerto (p. ej. localhost:8443) para que Laravel genere URLs correctas.
         proxy_set_header X-Forwarded-Host $http_host;

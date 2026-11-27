@@ -149,4 +149,11 @@ return [
             'confidencial' => ['etiqueta' => 'CONFIDENCIAL', 'color' => '#C8102E'],
         ],
     ],
+
+    // Multiempresa F7 (ADR-22, P-4): proxies de confianza (CIDR separados por comas;
+    // nunca '*'). Vacío = no se confía en ninguno (se registra la IP del par TCP).
+    'proxies_confianza' => env('TRUSTED_PROXIES', ''),
+
+    // Retención de la IP de origen de la bitácora (PD-01: 12 meses).
+    'retencion_ip_meses' => (int) env('SGSI_RETENCION_IP_MESES', 12),
 ];

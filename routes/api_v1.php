@@ -214,6 +214,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/notificaciones', [NotificacionController::class, 'index']);
         Route::get('/notificaciones/no-leidas/conteo', [NotificacionController::class, 'contarNoLeidas']);
+        Route::get('/notificaciones/no-leidas/por-organizacion', [NotificacionController::class, 'resumenOrganizaciones']); // F7 (NOT-02)
         Route::patch('/notificaciones/{notificacion}/leida', [NotificacionController::class, 'marcarLeida']);
         Route::post('/notificaciones/marcar-todas-leidas', [NotificacionController::class, 'marcarTodasLeidas']);
 

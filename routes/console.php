@@ -27,3 +27,10 @@ Schedule::job(new NotificarAccionesVencidasJob())
     ->timezone('America/Mexico_City')
     ->name('sgsi:acciones-correctivas-vencidas')
     ->withoutOverlapping();
+
+// Multiempresa F7 (P-4, PD-01): la IP de origen de la bitácora se conserva 12 meses.
+Schedule::command('sgsi:purgar-ip-bitacora')
+    ->dailyAt('03:30')
+    ->timezone('America/Mexico_City')
+    ->name('sgsi:purgar-ip-bitacora')
+    ->withoutOverlapping();

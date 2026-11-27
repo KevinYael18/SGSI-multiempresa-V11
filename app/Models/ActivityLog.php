@@ -38,7 +38,25 @@ class ActivityLog extends Model
                 $registro->setAttribute('ambito', $registro->getAttribute('organizacion_id') === null ? 'plataforma' : 'organizacion');
             }
             if ($registro->getAttribute('origen') === null) {
-                $registro->setAttribute('origen', app()->runningInConsole() && !app()->runningUnitTests() ? 'consola' : 'web');
+                $registro->setAttribute('origen', self::origenActual());
+            }
+            if ($registro->getAttribute('contexto') === null && self::peticionHttp() !== null) {
+                $peticion = self::peticionHttp();
+                $registro->setAttribute('contexto', array_filter([
+                    'metodo' => $peticion->method(),
+                    'ruta' => $peticion->route()?->getName() ?? $peticion->route()?->uri(),
+                ]));
+            }
+        });
+
+        // Multiempresa F7 (P-4, diseño §25.1): la IP va en una tabla APARTE y purgable.
+        // Solo en peticiones HTTP (web/api); en job, consola y scheduler queda sin IP.
+        static::created(function (ActivityLog $registro) {
+            $peticion = self::peticionHttp();
+            if ($peticion !== null && in_array($registro->origen, ['web', 'api'], true) && ($ip = $peticion->ip()) !== null) {
+                \Illuminate\Support\Facades\DB::table('activity_log_red')->insert([
+                    'activity_log_id' => $registro->id, 'ip' => $ip, 'created_at' => $registro->created_at ?? now(),
+                ]);
             }
         });
         static::updating(function () {
@@ -79,6 +97,35 @@ class ActivityLog extends Model
         }
 
         return $primero;
+    }
+
+    /** Petición HTTP en curso (null en consola, jobs y scheduler). */
+    private static function peticionHttp(): ?\Illuminate\Http\Request
+    {
+        if (\App\Support\Aislamiento\ContextoEnCola::enJob() || (app()->runningInConsole() && !app()->runningUnitTests())) {
+            return null;
+        }
+        $peticion = app()->bound('request') ? app('request') : null;
+
+        return $peticion instanceof \Illuminate\Http\Request && $peticion->server('REQUEST_METHOD') !== null ? $peticion : null;
+    }
+
+    private static function origenActual(): string
+    {
+        if (\App\Support\Aislamiento\ContextoEnCola::enJob()) {
+            return 'job';
+        }
+        if (app()->runningInConsole() && !app()->runningUnitTests()) {
+            return 'consola';
+        }
+
+        return self::peticionHttp()?->bearerToken() !== null ? 'api' : 'web';
+    }
+
+    /** IP de origen (solo para quien puede verla; tabla purgable). */
+    public function red(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(ActivityLogRed::class, 'activity_log_id');
     }
 
     public function usuario(): BelongsTo

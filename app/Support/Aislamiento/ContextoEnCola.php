@@ -33,6 +33,12 @@ final class ContextoEnCola
     /** Contexto previo de cada job en curso, por instancia (un fallo dispara 2 eventos). @var array<int, array{0: ?Organizacion, 1: mixed}> */
     private static array $previos = [];
 
+    /** ¿Se está ejecutando un trabajo en cola? (origen `job` de la bitácora, F7). */
+    public static function enJob(): bool
+    {
+        return self::$previos !== [];
+    }
+
     public static function registrar(): void
     {
         Queue::createPayloadUsing(function () {

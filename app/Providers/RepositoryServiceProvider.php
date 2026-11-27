@@ -75,6 +75,12 @@ class RepositoryServiceProvider extends ServiceProvider
         // Multiempresa F5: la organización activa viaja con cada trabajo en cola.
         \App\Support\Aislamiento\ContextoEnCola::registrar();
 
+        // Multiempresa F7 (ADR-22): solo se confía en el CIDR configurado, nunca en '*'
+        // (sustituye al `trustProxies` del esqueleto; aquí la configuración ya está cargada).
+        $proxies = array_values(array_filter(array_map('trim', explode(',', (string) config('sgsi.proxies_confianza'))),
+            fn (string $p) => $p !== '' && $p !== '*' && $p !== '**'));
+        \Illuminate\Http\Middleware\TrustProxies::at($proxies);
+
         // Multiempresa F5: la organización activa debe fijarse ANTES del route model
         // binding (SubstituteBindings); si no, el modelo se resolvería sin contexto
         // (fail-closed → error) o, peor, con el de otra petición.

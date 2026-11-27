@@ -75,7 +75,9 @@ class BitacoraController extends Controller
         $hoja = new Spreadsheet();
         $activa = $hoja->getActiveSheet();
         $activa->setTitle('Bitacora');
-        $activa->fromArray(['Fecha', 'Entidad', 'ID', 'Acción', 'Usuario'], null, 'A1');
+        // F7 (P-4): la IP de origen solo con el permiso bitacora.exportar_red.
+        $conIp = Gate::allows('bitacora.exportar_red');
+        $activa->fromArray(['Fecha', 'Entidad', 'ID', 'Acción', 'Usuario', ...($conIp ? ['IP de origen'] : [])], null, 'A1');
 
         foreach ($registros as $i => $r) {
             $fila = $i + 2;
@@ -85,6 +87,7 @@ class BitacoraController extends Controller
                 $r->entidad_id,
                 $r->accion,
                 $r->usuario?->nombre ?? 'Sistema',
+                ...($conIp ? [$r->red?->ip] : []),
             ], null, "A{$fila}");
         }
 
@@ -103,7 +106,7 @@ class BitacoraController extends Controller
     private function consultaFiltrada(Request $request): Builder
     {
         return ActivityLog::query()
-            ->with('usuario')
+            ->with(['usuario', 'red'])
             ->when($request->filled('entidad'), fn ($q) => $q->where('entidad', $request->string('entidad')))
             ->when($request->filled('accion'), fn ($q) => $q->where('accion', $request->string('accion')))
             ->when($request->filled('usuario_id'), fn ($q) => $q->where('usuario_id', $request->integer('usuario_id')))
@@ -121,6 +124,10 @@ class BitacoraController extends Controller
             'usuario' => $r->usuario?->nombre ?? 'Sistema',
             'cambios' => $r->cambios,
             'creado_en' => $r->created_at->toIso8601String(),
+            // F7 (P-4): ámbito y origen siempre; la IP solo con bitacora.exportar_red.
+            'ambito' => $r->ambito,
+            'origen' => $r->origen,
+            ...(Gate::allows('bitacora.exportar_red') ? ['ip' => $r->red?->ip] : []),
         ];
     }
 }

@@ -77,6 +77,9 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('inventario.eliminar', fn (Usuario $u) => $u->tienePermiso('activos.eliminar'));
 
         // SGSI Intelligence Assistant (permisos ia.*; Administrador vía Gate::before).
+        // Multiempresa F7 (P-4): ver/exportar la IP de origen de la bitácora (administrador vía Gate::before).
+        Gate::define('bitacora.exportar_red', fn (Usuario $u) => $u->tienePermiso('bitacora.exportar_red'));
+
         Gate::define('ia.usar', fn (Usuario $u) => $u->tienePermiso('ia.usar'));
         Gate::define('ia.conocimiento', fn (Usuario $u) => $u->tienePermiso('ia.conocimiento'));
         Gate::define('ia.administrar', fn (Usuario $u) => $u->tienePermiso('ia.administrar'));

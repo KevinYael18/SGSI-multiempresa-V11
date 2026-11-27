@@ -27,6 +27,9 @@
               <strong>{{ org.nombre }}</strong>
               <small v-if="org.nombre_corto">{{ org.nombre_corto }}</small>
             </span>
+            <span v-if="noLeidas[org.uuid] && org.uuid !== organizacion.activa?.uuid" class="opcion__aviso">
+              {{ noLeidas[org.uuid] }} sin leer
+            </span>
             <span v-if="eligiendo === org.uuid" class="opcion__estado">Entrando…</span>
             <span v-else-if="org.uuid === organizacion.activa?.uuid" class="opcion__estado">Actual</span>
           </button>
@@ -41,7 +44,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
+import notificacionesApi from '../../api/notificaciones';
 import { useRoute, useRouter } from 'vue-router';
 import AppButton from '../../components/ui/AppButton.vue';
 import AppIcon from '../../components/ui/AppIcon.vue';
@@ -61,6 +65,18 @@ const route = useRoute();
 const router = useRouter();
 
 const eligiendo = ref(null);
+// F7 (NOT-02): avisos sin leer por organización (solo el número, nunca el contenido).
+const noLeidas = ref({});
+
+onMounted(async () => {
+    if (!organizacion.activa || organizacion.requiereSeleccion) return; // el resumen exige una organización activa
+    try {
+        const { data } = await notificacionesApi.noLeidasPorOrganizacion();
+        noLeidas.value = Object.fromEntries((data?.data ?? []).map((o) => [o.organizacion, o.no_leidas]));
+    } catch {
+        noLeidas.value = {}; // informativo: sin él, el selector funciona igual
+    }
+});
 const saliendo = ref(false);
 const error = ref('');
 
@@ -115,6 +131,10 @@ async function salir() {
 .opcion__textos strong { overflow-wrap: anywhere; }
 .opcion__textos small { color: var(--text-muted); }
 .opcion__estado { font-size: var(--text-xs, 12px); color: var(--text-muted); font-weight: 600; }
+.opcion__aviso {
+    font-size: var(--text-xs, 12px); font-weight: 700; white-space: nowrap;
+    padding: 2px 8px; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary-strong);
+}
 .error {
     display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: var(--radius-md);
     background: var(--c-risk-soft); color: var(--c-risk); font-size: var(--text-sm); font-weight: 500; line-height: 1.5;
