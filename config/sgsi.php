@@ -60,6 +60,8 @@ return [
         // Control de consumo (protege la cuota y el costo del proveedor).
         'limites' => [
             'tokens_diarios_usuario' => (int) env('IA_TOKENS_DIARIOS_USUARIO', 150000),
+            // Multiempresa F8: por organización (la de una no bloquea a otra) y de toda la plataforma.
+            'tokens_diarios_organizacion' => (int) env('IA_TOKENS_DIARIOS_ORGANIZACION', 2000000),
             'tokens_diarios_global' => (int) env('IA_TOKENS_DIARIOS_GLOBAL', 2000000),
             'max_caracteres_mensaje' => (int) env('IA_MAX_CARACTERES_MENSAJE', 2000),
             'max_tokens_respuesta' => (int) env('IA_MAX_TOKENS_RESPUESTA', 2048),

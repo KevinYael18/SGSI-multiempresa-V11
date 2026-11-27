@@ -40,7 +40,9 @@ it('withoutGlobalScope solo se usa en App\Plataforma y en el comando de integrid
 
 it('el modo plataforma (comoPlataforma) solo se usa en plataforma, consola, jobs de plataforma y el propio contexto', function () {
     // ParametrosSistema: el máximo (más estricto) de un parámetro de seguridad sin organización activa.
-    $permitidos = ['app/Plataforma/', 'app/Console/', 'app/Support/ContextoOrganizacion.php', 'app/Support/ParametrosSistema.php', 'app/Http/Controllers/Api/V1/Plataforma/', 'app/Services/Plataforma/'];
+    $permitidos = ['app/Plataforma/', 'app/Console/', 'app/Support/ContextoOrganizacion.php', 'app/Support/ParametrosSistema.php',
+        // AIUsageTracker: total de tokens de la plataforma (solo una suma, F8).
+        'app/Services/AI/AIUsageTracker.php', 'app/Http/Controllers/Api/V1/Plataforma/', 'app/Services/Plataforma/'];
     $infractores = collect(mtArchivosApp())
         ->filter(fn ($codigo, $ruta) => str_contains($codigo, '->comoPlataforma(') && !mtPermitido($ruta, $permitidos))
         ->keys()->all();

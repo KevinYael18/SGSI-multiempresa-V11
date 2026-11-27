@@ -19,8 +19,13 @@ final class AIUsageTracker
     {
         $limites = config('sgsi.ia.limites');
 
-        if ($this->tokensHoy(null) >= (int) $limites['tokens_diarios_global']) {
-            Log::warning('IA: se alcanzó el presupuesto diario GLOBAL de tokens.');
+        // Multiempresa F8 (IA-05): 1) plataforma, 2) organización activa, 3) persona en esa organización.
+        if ($this->tokensHoyPlataforma() >= (int) $limites['tokens_diarios_global']) {
+            Log::warning('IA: se alcanzó el presupuesto diario de tokens de la PLATAFORMA.');
+            throw new IaLimiteConsumoException('SGSI Intelligence Assistant alcanzó el límite diario de uso. Intente de nuevo mañana.');
+        }
+        if ($this->tokensHoy(null) >= (int) ($limites['tokens_diarios_organizacion'] ?? $limites['tokens_diarios_global'])) {
+            Log::warning('IA: se alcanzó el presupuesto diario de tokens de la organización.');
             throw new IaLimiteConsumoException('SGSI Intelligence Assistant alcanzó el límite diario de uso de la organización. Intente de nuevo mañana.');
         }
 
@@ -59,6 +64,14 @@ final class AIUsageTracker
         }
     }
 
+    /** Tokens de hoy de TODA la plataforma (solo totales; ningún dato de las organizaciones). */
+    public function tokensHoyPlataforma(): int
+    {
+        return (int) app(\App\Support\ContextoOrganizacion::class)->comoPlataforma(fn () => IaRegistroUso::query()
+            ->where('created_at', '>=', now()->startOfDay())->selectRaw('COALESCE(SUM(tokens_entrada),0) + COALESCE(SUM(tokens_salida),0) AS t')->value('t'));
+    }
+
+    /** Tokens de hoy en la organización ACTIVA (scope); con persona, solo los suyos en ella. */
     public function tokensHoy(?int $usuarioId): int
     {
         $consulta = IaRegistroUso::query()->where('created_at', '>=', now()->startOfDay());
@@ -94,7 +107,7 @@ final class AIUsageTracker
         return [
             'dias' => $dias,
             'tokens_hoy' => $this->tokensHoy(null),
-            'limite_global' => (int) config('sgsi.ia.limites.tokens_diarios_global'),
+            'limite_global' => (int) config('sgsi.ia.limites.tokens_diarios_organizacion', config('sgsi.ia.limites.tokens_diarios_global')),
             'limite_usuario' => (int) config('sgsi.ia.limites.tokens_diarios_usuario'),
             'por_dia' => $porDia,
             'por_operacion' => $porOperacion,
