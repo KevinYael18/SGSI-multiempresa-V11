@@ -8,7 +8,8 @@
       <div class="login__marca">
         <div class="login__logo-placa">
           <img v-if="organizacion.logo('principal')" :src="organizacion.logo('principal')" :alt="organizacion.nombre" class="login__logo" />
-          <img v-else src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" class="login__logo" width="720" height="462" />
+          <img v-else-if="organizacion.esInstalacion" src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" class="login__logo" width="720" height="462" />
+          <span v-else class="logo-texto">{{ organizacion.nombreCorto }}</span>
         </div>
         <span class="login__franja" aria-hidden="true" />
         <h1>{{ organizacion.nombreCorto }}</h1>
@@ -100,7 +101,8 @@
 <script setup>
 import { useOrganizacionStore } from '../../stores/organizacion';
 const organizacion = useOrganizacionStore();
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
+import { fijarPortal } from '../../portal';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
 import { useUiStore } from '../../stores/ui';
@@ -116,6 +118,11 @@ const auth = useAuthStore();
 const ui = useUiStore();
 const router = useRouter();
 const route = useRoute();
+
+// Multiempresa: /acceso/{organización}. Este portal fija la marca y SOLO admite a sus miembros.
+const portal = fijarPortal(typeof route.params.portal === 'string' ? route.params.portal : undefined);
+const organizacionStore = useOrganizacionStore();
+onMounted(() => organizacionStore.cargarPublica(portal));
 
 // Paso del login: 'credenciales' (correo + contraseña) o 'codigo' (2FA).
 const paso = ref('credenciales');
@@ -168,6 +175,9 @@ async function entrar() {
             return;
         }
         error.value = e.message || 'No se pudo iniciar sesión.';
+        if (paso.value === 'credenciales' && e.status === 401) {
+            error.value += ' Verifica que entras por el portal de tu organización.';
+        }
     }
 }
 

@@ -34,6 +34,9 @@
 import { onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import authApi from '../../api/auth';
+import { fijarPortal } from '../../portal';
+import { useOrganizacionStore } from '../../stores/organizacion';
+const organizacionStore = useOrganizacionStore();
 import { useAuthStore } from '../../stores/auth';
 import AppInput from '../../components/ui/AppInput.vue';
 import AppButton from '../../components/ui/AppButton.vue';
@@ -92,6 +95,8 @@ onMounted(async () => {
     try {
         const { data } = await authApi.consultarInvitacion(token);
         invitacion.value = data.data;
+        // Multiempresa: esta invitación es de UNA organización: su portal y su marca.
+        if (data.data?.portal) organizacionStore.cargarPublica(fijarPortal(data.data.portal));
     } catch (e) {
         error.value = e.details?.token?.[0] || 'La invitación no es válida, ya se usó, se revocó o venció.';
     } finally {

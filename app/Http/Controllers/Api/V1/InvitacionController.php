@@ -79,6 +79,7 @@ class InvitacionController extends Controller
 
         return response()->json(['data' => [
             'organizacion' => $invitacion->organizacion->nombre, 'rol' => $invitacion->rol?->nombre,
+            'portal' => $invitacion->organizacion->slug, // multiempresa: su portal de acceso
             'email' => $invitacion->email, 'expira_en' => $invitacion->expira_en->toIso8601String(),
         ]]);
     }
@@ -90,6 +91,7 @@ class InvitacionController extends Controller
         if ($request->hasSession()) {
             $request->session()->regenerate();
             $request->session()->put(SelectorOrganizacion::CLAVE_SESION, $membresia->organizacion_id);
+            \App\Support\Organizacion\PortalOrganizacion::fijar($request, $membresia->organizacion); // en adelante, el portal de esa organización
         }
 
         return ApiResponse::mensaje('Te uniste a la organización.');
@@ -106,6 +108,10 @@ class InvitacionController extends Controller
         Auth::guard('web')->login($usuario);
         if ($request->hasSession()) {
             $request->session()->regenerate();
+            $membresia = $usuario->membresias()->with('organizacion')->latest('id')->first();
+            if ($membresia !== null) {
+                \App\Support\Organizacion\PortalOrganizacion::fijar($request, $membresia->organizacion); // su organización y su portal
+            }
         }
 
         return ApiResponse::mensaje('Cuenta creada. Ya formas parte de la organización.', 201);

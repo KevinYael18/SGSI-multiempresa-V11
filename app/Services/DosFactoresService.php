@@ -53,7 +53,7 @@ class DosFactoresService
             'two_factor_ultimo_paso' => null,
         ])->save();
 
-        $url = $this->totp->getQRCodeUrl((string) config('app.name', 'SGSI UPTex'), $usuario->email, $secreto);
+        $url = $this->totp->getQRCodeUrl(\App\Support\Marca\NombreMarca::corto(), $usuario->email, $secreto);
         $svg = (string) QrCode::format('svg')->size(self::TAMANO_QR_PX)->margin(1)->generate($url);
 
         return [

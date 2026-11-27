@@ -3,7 +3,8 @@
     <header class="org__hero">
       <div class="org__logo" :class="{ 'org__logo--placa': organizacion.logoOscuro }">
         <img v-if="organizacion.logo('principal')" :src="organizacion.logo('principal')" :alt="organizacion.nombre" />
-        <img v-else src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" />
+        <img v-else-if="organizacion.esInstalacion" src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" />
+        <span v-else class="logo-texto">{{ organizacion.nombreCorto }}</span>
       </div>
       <div class="org__texto">
         <span class="org__eyebrow">Configuración de la organización</span>

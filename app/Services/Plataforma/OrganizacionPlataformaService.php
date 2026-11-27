@@ -64,6 +64,7 @@ final class OrganizacionPlataformaService
             'nombre' => $o->nombre,
             'nombre_corto' => $o->nombre_corto,
             'slug' => $o->slug,
+            'portal' => '/acceso/' . $o->slug, // dirección de acceso de la organización
             'estado' => $o->estado?->value ?? EstadoOrganizacion::Activa->value,
             'estado_cambiado_en' => $o->estado_cambiado_en?->toIso8601String(),
             'motivo_estado' => $o->motivo_estado,

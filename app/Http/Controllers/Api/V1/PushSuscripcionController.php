@@ -57,7 +57,7 @@ class PushSuscripcionController extends Controller
     {
         $carga = [
             'titulo' => 'Prueba de notificación',
-            'cuerpo' => 'Las notificaciones de SGSI UPTex llegan correctamente a este dispositivo.',
+            'cuerpo' => 'Las notificaciones de ' . \App\Support\Marca\NombreMarca::corto() . ' llegan correctamente a este dispositivo.',
             'url' => '/notificaciones',
             'urgente' => false,
             'etiqueta' => 'prueba',

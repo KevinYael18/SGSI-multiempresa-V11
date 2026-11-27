@@ -59,6 +59,14 @@ class SelectorOrganizacion
     public function resolver(Request $request, Usuario $usuario): ?Membresia
     {
         $sesion = $request->hasSession() ? $request->session() : null;
+        // Multiempresa: una sesión abierta desde el portal de una organización solo trabaja en ella.
+        $portal = \App\Support\Organizacion\PortalOrganizacion::deSesion($request);
+        if ($portal !== null) {
+            $membresia = $this->membresiaVigente($usuario, $portal);
+            $membresia !== null ? $sesion?->put(self::CLAVE_SESION, $portal) : $sesion?->forget(self::CLAVE_SESION);
+
+            return $membresia;
+        }
         $id = $sesion?->get(self::CLAVE_SESION);
 
         if ($id !== null) {
@@ -100,7 +108,9 @@ class SelectorOrganizacion
     public function cambiar(Request $request, Usuario $usuario, string $organizacionUuid): Membresia
     {
         $destino = Organizacion::query()->where('uuid', $organizacionUuid)->first();
-        $membresia = $this->membresiaVigente($usuario, $destino?->id);
+        $portal = \App\Support\Organizacion\PortalOrganizacion::deSesion($request);
+        // Con portal, la sesión no cambia a otra organización (se entra por el portal de esa otra).
+        $membresia = $portal !== null && (int) $destino?->id !== $portal ? null : $this->membresiaVigente($usuario, $destino?->id);
 
         if ($membresia === null) {
             // Misma respuesta si la organización no existe, si no hay membresía o si no es operable.
@@ -147,6 +157,10 @@ class SelectorOrganizacion
             ];
         }
         $operables = $usuario->membresiasOperables();
+        $portal = request() instanceof \Illuminate\Http\Request ? \App\Support\Organizacion\PortalOrganizacion::deSesion(request()) : null;
+        if ($portal !== null) {
+            $operables = $operables->filter(fn (Membresia $m) => (int) $m->organizacion_id === $portal)->values();
+        }
 
         return [
             'organizacion_activa' => $activa ? $this->describir($activa->organizacion) : null,

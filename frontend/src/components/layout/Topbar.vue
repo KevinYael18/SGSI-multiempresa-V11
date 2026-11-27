@@ -7,7 +7,8 @@
 
       <RouterLink :to="{ name: 'dashboard' }" class="topbar__marca" aria-label="Ir al dashboard">
         <img v-if="organizacion.logo('compacto')" :src="organizacion.logo('compacto')" :alt="organizacion.nombre" :class="{ 'topbar__logo--placa': organizacion.logoOscuro }" />
-        <img v-else src="../../assets/logo-uptex-marca.png" :alt="organizacion.nombre" width="480" height="223" />
+        <img v-else-if="organizacion.esInstalacion" src="../../assets/logo-uptex-marca.png" :alt="organizacion.nombre" width="480" height="223" />
+        <span v-else class="logo-texto">{{ organizacion.nombreCorto }}</span>
         <span class="topbar__marca-texto">SGSI</span>
       </RouterLink>
 

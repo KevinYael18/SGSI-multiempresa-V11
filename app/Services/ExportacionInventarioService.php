@@ -25,7 +25,7 @@ class ExportacionInventarioService
     public function libro(Collection $equipos, string $alcance): Spreadsheet
     {
         $libro = new Spreadsheet();
-        $libro->getProperties()->setCreator('SGSI UPTex')->setTitle("Inventario tecnológico — {$alcance}");
+        $libro->getProperties()->setCreator(\App\Support\Marca\NombreMarca::corto())->setTitle("Inventario tecnológico — {$alcance}");
 
         $this->hojaEquipos($libro->getActiveSheet(), $equipos);
         $this->hojaSoftware($libro->createSheet(), $equipos);
@@ -48,7 +48,7 @@ class ExportacionInventarioService
             ['Columna', 'Descripción / valores permitidos'],
             ['nombre_equipo', 'OBLIGATORIO. Nombre del equipo (p. ej. el hostname).'],
             ['numero_inventario / numero_serie / direccion_mac', 'Se usan para detectar duplicados. La MAC acepta 001A2B3C4D5E o 00:1A:2B:3C:4D:5E.'],
-            ['edificio / laboratorio', 'Deben existir ya en SGSI UPTex (no se crean automáticamente). También puedes elegir un laboratorio para todo el archivo al importar.'],
+            ['edificio / laboratorio', 'Deben existir ya en el sistema (no se crean automáticamente). También puedes elegir un laboratorio para todo el archivo al importar.'],
             ['fechas', 'AAAA-MM-DD o DD/MM/AAAA.'],
             ['ram_gb / almacenamiento_gb', 'Números enteros en GB.'],
             ['software', 'Programas del catálogo separados por punto y coma; versión opcional con @. Ej.: Google Chrome@120.0; Visual Studio Code'],

@@ -23,6 +23,7 @@
           <AppBadge :tono="tonoEstado(o.estado)">{{ etiquetaEstado(o.estado) }}</AppBadge>
           <small v-if="o.principal" class="org__principal">Instalación</small>
         </div>
+        <p class="org__motivo">Acceso: <a :href="o.portal" target="_blank" rel="noopener">{{ origen }}{{ o.portal }}</a></p>
         <p v-if="o.motivo_estado" class="org__motivo">Motivo: {{ o.motivo_estado }}</p>
         <dl class="org__cifras">
           <div v-for="(etq, clave) in CIFRAS" :key="clave"><dt>{{ etq }}</dt><dd>{{ formatear(clave, o.estadisticas?.[clave]) }}</dd></div>
@@ -166,6 +167,7 @@ const admins = reactive({ abierto: false, org: null, lista: [], email: '', error
 const accesos = ref([]);
 const ocupado = ref(null);
 const solicitud = reactive({ abierto: false, organizacion: '', modulos: [], incluye_descargas: false, motivo: '', error: '', enviando: false });
+const origen = typeof window !== 'undefined' ? window.location.origin : '';
 const tieneOrganizaciones = computed(() => organizacion.disponibles.length > 0);
 
 const tonoEstado = (e) => ESTADOS[e]?.[1] ?? 'neutral';

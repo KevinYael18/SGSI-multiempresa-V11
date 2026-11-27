@@ -32,6 +32,8 @@ export const useOrganizacionStore = defineStore('organizacion', {
     }),
     getters: {
         nombreCorto: (s) => s.publica?.nombre_corto || NOMBRE_INICIAL,
+        /** Organización de la instalación (UPTex): solo ella usa el logotipo inicial empaquetado. */
+        esInstalacion: (s) => s.publica?.es_instalacion !== false,
         nombre: (s) => s.publica?.nombre || 'Universidad Politécnica de Texcoco',
         nombreSistema: (s) => s.publica?.nombre_sistema || 'Sistema de Gestión de Seguridad de la Información',
         /** URL de una variante del logo propio, o null para usar el logotipo inicial empaquetado. */
@@ -44,9 +46,9 @@ export const useOrganizacionStore = defineStore('organizacion', {
         necesitaSelector: (s) => s.requiereSeleccion || s.sinOrganizaciones,
     },
     actions: {
-        async cargarPublica() {
+        async cargarPublica(portal = null) {
             try {
-                const { data } = await organizacionApi.publica();
+                const { data } = await organizacionApi.publica(portal);
                 // Si ya llegó la marca de la organización de la sesión (contexto), la pública
                 // (de la instalación) no la reemplaza aunque responda después.
                 if (!this.contextoCargado) this.aplicarPublica(data.data);

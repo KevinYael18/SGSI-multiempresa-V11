@@ -24,8 +24,16 @@ use Illuminate\Notifications\Notification;
  */
 class RestablecerPasswordNotification extends Notification
 {
+    /** Multiempresa: organización del portal desde el que se pidió (fijada al crear el aviso). */
+    private readonly ?int $organizacionId;
+
+    private readonly ?string $portal;
+
     public function __construct(private readonly string $token)
     {
+        $org = app(\App\Support\ContextoOrganizacion::class)->organizacion();
+        $this->organizacionId = $org?->id;
+        $this->portal = $org?->slug;
     }
 
     public function via(object $notifiable): array
@@ -42,13 +50,19 @@ class RestablecerPasswordNotification extends Notification
     {
         return rtrim((string) config('app.url'), '/')
             . '/restablecer-password?token=' . urlencode($this->token)
-            . '&email=' . urlencode((string) $notifiable->getEmailForPasswordReset());
+            . '&email=' . urlencode((string) $notifiable->getEmailForPasswordReset())
+            // Multiempresa: vuelve al portal de la organización desde la que se pidió.
+            . ($this->portal !== null ? '&org=' . urlencode($this->portal) : '');
     }
 
     public function toMail(object $notifiable): MailMessage
     {
         $minutos = (int) config('auth.passwords.' . config('auth.defaults.passwords', 'users') . '.expire', 60);
-        $marca = app(\App\Services\Marca\MarcaService::class)->paraCorreo();
+        // La marca es SIEMPRE la de la organización del portal, aunque el correo se arme después.
+        $organizacion = $this->organizacionId !== null ? \App\Models\Organizacion::query()->find($this->organizacionId) : null;
+        $marca = $organizacion !== null
+            ? app(\App\Support\ContextoOrganizacion::class)->ejecutarEn($organizacion, fn () => app(\App\Services\Marca\MarcaService::class)->paraCorreo())
+            : app(\App\Services\Marca\MarcaService::class)->paraCorreo();
 
         return (new MailMessage())
             ->subject('Restablece tu contraseña · ' . $marca['nombre_corto'])

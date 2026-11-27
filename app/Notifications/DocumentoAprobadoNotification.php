@@ -39,7 +39,7 @@ class DocumentoAprobadoNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage())
-            ->subject('SGSI UPTex — Documento aprobado')
+            ->subject(\App\Support\Marca\NombreMarca::corto() . ' — Documento aprobado')
             ->line("El documento \"{$this->documento->titulo}\" fue aprobado.");
     }
 }

@@ -91,6 +91,8 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import authApi from '../../api/auth';
+import { fijarPortal } from '../../portal';
+import { useOrganizacionStore } from '../../stores/organizacion';
 import AppInput from '../../components/ui/AppInput.vue';
 import AppButton from '../../components/ui/AppButton.vue';
 import AppIcon from '../../components/ui/AppIcon.vue';
@@ -98,6 +100,8 @@ import AuthMarco from '../../components/layout/AuthMarco.vue';
 
 const route = useRoute();
 const router = useRouter();
+// Multiempresa: el enlace del correo trae el portal (org) de la organización desde la que se pidió.
+if (typeof route.query.org === 'string') useOrganizacionStore().cargarPublica(fijarPortal(route.query.org));
 const token = typeof route.query.token === 'string' ? route.query.token : '';
 const email = typeof route.query.email === 'string' ? route.query.email : '';
 

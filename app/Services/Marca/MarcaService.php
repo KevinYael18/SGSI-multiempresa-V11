@@ -42,6 +42,9 @@ class MarcaService
     private ?MarcaOrganizacion $activaEnMemoria = null;
     private bool $activaResuelta = false;
 
+    /** Organización para la que se resolvió la marca en memoria (multiempresa: nunca se mezcla). */
+    private ?int $activaDeOrganizacion = null;
+
     public function __construct(
         private readonly OrganizacionService $organizaciones,
         private readonly GeneradorPaleta $paleta,
@@ -54,8 +57,9 @@ class MarcaService
 
     public function activa(): ?MarcaOrganizacion
     {
-        if (! $this->activaResuelta) {
-            $orgId = $this->organizaciones->actual()->id;
+        $orgId = $this->organizaciones->actual()->id;
+        if (! $this->activaResuelta || $this->activaDeOrganizacion !== $orgId) {
+            $this->activaDeOrganizacion = $orgId;
             $id = Cache::remember(CacheVersionado::clave('marca', "activa-{$orgId}"), now()->addHour(), fn () => MarcaOrganizacion::query()
                 ->where('organizacion_id', $orgId)->where('estado', MarcaOrganizacion::ACTIVA)->value('id') ?? 0);
             $this->activaEnMemoria = $id ? MarcaOrganizacion::query()->find($id) : null;
@@ -99,6 +103,10 @@ class MarcaService
             'nombre_comercial' => $org->nombre_comercial,
             'nombre_sistema' => $org->nombre_sistema,
             'nombre_corto' => $org->nombre_corto,
+            // Multiempresa: portal de acceso de la organización y si es la de la instalación
+            // (solo esa usa el logotipo inicial de UPTex cuando no tiene logo propio).
+            'portal' => $org->slug,
+            'es_instalacion' => $org->slug === \App\Support\Organizacion\PortalOrganizacion::INSTALACION,
             'logos' => $activa && ! empty($activa->logos) ? $this->urlsLogos('marca/logo', $version) : null,
             'logo_oscuro' => (bool) ($activa?->analisis['logo_oscuro'] ?? false),
             'colores' => $this->colores(),

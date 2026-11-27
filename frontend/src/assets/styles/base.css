@@ -165,3 +165,9 @@ textarea::placeholder, input::placeholder { color: var(--text-subtle); }
     display: inline-block; padding: 0 6px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
     color: var(--c-primary); background: var(--c-primary-soft); vertical-align: 1px;
 }
+
+/* Multiempresa: organización sin logo propio (que no es la de la instalación): su nombre en texto. */
+.logo-texto {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 4px 8px;
+    font-weight: 800; font-size: 1.25rem; letter-spacing: 0.02em; color: var(--c-primary); text-align: center; line-height: 1.15;
+}

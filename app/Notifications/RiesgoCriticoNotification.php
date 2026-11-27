@@ -40,7 +40,7 @@ class RiesgoCriticoNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage())
-            ->subject('SGSI UPTex — Riesgo crítico sin tratamiento')
+            ->subject(\App\Support\Marca\NombreMarca::corto() . ' — Riesgo crítico sin tratamiento')
             ->greeting("Hola {$notifiable->nombre},")
             ->line("Se detectó un riesgo crítico (#{$this->riesgo->id}) sin tratamiento asignado.")
             // La SPA no tiene ruta /riesgos/{id} (solo el listado, igual que el

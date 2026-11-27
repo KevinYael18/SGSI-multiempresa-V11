@@ -40,7 +40,7 @@ class NuevaVersionNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage())
-            ->subject('SGSI UPTex — Nueva versión de documento pendiente de revisión')
+            ->subject(\App\Support\Marca\NombreMarca::corto() . ' — Nueva versión de documento pendiente de revisión')
             ->line("Hay una nueva versión (v{$this->version->numero_version}) pendiente de revisión.");
     }
 }

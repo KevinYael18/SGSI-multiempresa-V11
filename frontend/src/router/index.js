@@ -1,11 +1,19 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useOrganizacionStore } from '../stores/organizacion';
+import { portalActual } from '../portal';
 
 const routes = [
+    // Multiempresa: /login lleva al portal de acceso de la última organización usada
+    // en este navegador (o al de la instalación); cada organización tiene el suyo.
     {
         path: '/login',
         name: 'login',
+        redirect: (to) => ({ name: 'login-portal', params: { portal: portalActual() }, query: to.query }),
+    },
+    {
+        path: '/acceso/:portal',
+        name: 'login-portal',
         component: () => import('../views/auth/LoginView.vue'),
         meta: { publico: true },
     },
@@ -148,7 +156,7 @@ router.beforeEach(async (to) => {
     }
 
     if (to.meta.publico) {
-        if (auth.autenticado && to.name === 'login') {
+        if (auth.autenticado && (to.name === 'login' || to.name === 'login-portal')) {
             return { name: 'dashboard' };
         }
         return true;

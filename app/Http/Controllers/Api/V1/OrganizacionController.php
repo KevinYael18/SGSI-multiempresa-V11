@@ -42,11 +42,16 @@ class OrganizacionController extends Controller
     private function enOrganizacionPedida(Request $request, callable $fn): mixed
     {
         $uuid = $request->query('org');
-        if (!is_string($uuid) || $uuid === '') {
+        $slug = $request->query('portal'); // portal de acceso: /acceso/{slug}
+        if ((!is_string($uuid) || $uuid === '') && (!is_string($slug) || $slug === '')) {
             return $fn();
         }
-        abort_unless(\Illuminate\Support\Str::isUuid($uuid), 404);
-        $organizacion = \App\Models\Organizacion::query()->where('uuid', $uuid)->firstOrFail();
+        if (is_string($uuid) && $uuid !== '') {
+            abort_unless(\Illuminate\Support\Str::isUuid($uuid), 404);
+            $organizacion = \App\Models\Organizacion::query()->where('uuid', $uuid)->firstOrFail();
+        } else {
+            $organizacion = \App\Models\Organizacion::query()->where('slug', mb_strtolower((string) $slug))->firstOrFail();
+        }
 
         return app(\App\Support\ContextoOrganizacion::class)->ejecutarEn($organizacion, $fn);
     }

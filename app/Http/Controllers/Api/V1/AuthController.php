@@ -38,7 +38,7 @@ class AuthController extends Controller
     private const MINUTOS_VIGENCIA_2FA = 5;
     private const MAX_INTENTOS_2FA = 5;
 
-    private const MENSAJE_RECUPERACION ='Si el correo pertenece a una cuenta de SGSI UPTex, recibirás en unos minutos un enlace para restablecer tu contraseña. '
+    private const MENSAJE_RECUPERACION ='Si el correo pertenece a una cuenta de esta organización, recibirás en unos minutos un enlace para restablecer tu contraseña. '
         . 'Si ya lo solicitaste, espera un minuto antes de pedir otro.';
 
     public function __construct(private readonly AuthService $authService)
@@ -63,6 +63,16 @@ class AuthController extends Controller
             $request->ip()
         );
 
+        // Multiempresa: cada organización tiene SU portal; solo sus miembros entran por él.
+        // Misma respuesta que unas credenciales incorrectas (no revela si la cuenta existe en otra).
+        $portal = \App\Support\Organizacion\PortalOrganizacion::deSolicitud($request);
+        if (!\App\Support\Organizacion\PortalOrganizacion::admite($portal, $usuario)) {
+            Bitacora::registrar('usuarios', $usuario->id, null, 'update', [
+                'evento' => 'login_fuera_de_portal', 'portal' => mb_substr((string) $request->input('organizacion', 'principal'), 0, 60), 'ip' => $request->ip(),
+            ]);
+            throw new \Illuminate\Auth\AuthenticationException('Credenciales inválidas.');
+        }
+
         if ($usuario->tieneDosFactores()) {
             // Contraseña correcta pero SIN sesión: solo se recuerda, por unos
             // minutos, quién superó el primer paso (nuevo ID contra fijación).
@@ -71,12 +81,13 @@ class AuthController extends Controller
                 'id' => $usuario->id,
                 'expira' => now()->addMinutes(self::MINUTOS_VIGENCIA_2FA)->getTimestamp(),
                 'intentos' => 0,
+                'portal' => $portal->id,
             ]);
 
             return response()->json(['data' => ['requiere_2fa' => true]]);
         }
 
-        return $this->completarInicioSesion($request, $usuario);
+        return $this->completarInicioSesion($request, $usuario, $portal);
     }
 
     #[OA\Post(
@@ -117,8 +128,10 @@ class AuthController extends Controller
 
         $request->session()->forget(self::SESION_2FA);
         $usoCodigoRecuperacion = !empty($datos['codigo_recuperacion']);
+        $portal = \App\Models\Organizacion::query()->find($pendiente['portal'] ?? null)
+            ?? \App\Models\Organizacion::query()->where('slug', \App\Support\Organizacion\PortalOrganizacion::INSTALACION)->first();
 
-        $respuesta = $this->completarInicioSesion($request, $usuario);
+        $respuesta = $this->completarInicioSesion($request, $usuario, $portal);
         // R2FA-01 (F2): tras entrar con un código de recuperación la sesión queda
         // restringida al perfil hasta generar códigos nuevos (ExigirDosFactores).
         if ($usoCodigoRecuperacion) {
@@ -147,10 +160,13 @@ class AuthController extends Controller
         throw new CodigoDosFactoresInvalidoException();
     }
 
-    private function completarInicioSesion(Request $request, Usuario $usuario): JsonResponse
+    private function completarInicioSesion(Request $request, Usuario $usuario, ?\App\Models\Organizacion $portal = null): JsonResponse
     {
         Auth::login($usuario);
         $request->session()->regenerate();
+        if ($portal !== null) {
+            \App\Support\Organizacion\PortalOrganizacion::fijar($request, $portal); // la sesión queda en la organización del portal
+        }
         $this->authService->registrarInicioSesion($usuario);
 
         // Multiempresa F1 (diseño §11.3): con una sola membresía operable la
@@ -210,7 +226,13 @@ class AuthController extends Controller
             // Password Broker nativo: genera el token (se guarda HASHEADO en
             // password_reset_tokens), y llama a Usuario::sendPasswordResetNotification(),
             // que envía el correo de forma SÍNCRONA por el mailer configurado.
-            $estado = Password::sendResetLink(['email' => $email]);
+            // Multiempresa: el correo sale con la marca del PORTAL desde el que se pidió y su
+            // enlace vuelve a ese portal. Solo a miembros de esa organización (respuesta igual si no).
+            $portal = \App\Support\Organizacion\PortalOrganizacion::deSolicitud($request);
+            if ($titular === null || !\App\Support\Organizacion\PortalOrganizacion::admite($portal, $titular)) {
+                return ApiResponse::mensaje(self::MENSAJE_RECUPERACION);
+            }
+            $estado = app(ContextoOrganizacion::class)->ejecutarEn($portal, fn () => Password::sendResetLink(['email' => $email]));
         } catch (TransportExceptionInterface $e) {
             // El servidor SMTP no aceptó el mensaje: NO se responde "enviado".
             Log::error('Recuperación de contraseña: el servidor de correo rechazó el envío.', [

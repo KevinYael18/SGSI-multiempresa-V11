@@ -97,9 +97,12 @@ function mtComoSpaEn(Usuario $u, ?Organizacion $o): \Tests\TestCase
         ->withSession($o ? [SelectorOrganizacion::CLAVE_SESION => $o->id] : []);
 }
 
-function mtIniciarSesion(string $email): \Illuminate\Testing\TestResponse
+/** Login por un portal (multiempresa: cada organización tiene el suyo; sin portal = el de la instalación). */
+function mtIniciarSesion(string $email, ?string $portal = null): \Illuminate\Testing\TestResponse
 {
-    return test()->postJson('/api/v1/login', ['email' => $email, 'password' => MT_CLAVE]);
+    app('session')->driver()->invalidate();
+
+    return test()->postJson('/api/v1/login', array_filter(['email' => $email, 'password' => MT_CLAVE, 'organizacion' => $portal]));
 }
 
 // ---------------------------------------------------------------- Acceso (ACC)
@@ -115,15 +118,14 @@ it('ACC-01: con una sola membresía la organización se activa sola al iniciar s
         ->assertSessionHas(SelectorOrganizacion::CLAVE_SESION, $this->orgA->id);
 });
 
-it('ACC-02: con varias membresías pide elegir y no lista la organización suspendida', function () {
+it('ACC-02: con varias membresías entra en la organización del PORTAL (sin selector) y la suspendida no admite', function () {
+    // Cambio pedido por el usuario: cada organización es independiente; se entra por su portal.
     $r = mtIniciarSesion('beto@demo.test')->assertOk()
-        ->assertJsonPath('data.organizacion_activa', null)
-        ->assertJsonPath('data.requiere_seleccion_organizacion', true)
-        ->assertSessionMissing(SelectorOrganizacion::CLAVE_SESION);
-
-    expect(collect($r->json('data.organizaciones'))->pluck('uuid')->all())
-        ->toEqualCanonicalizing([$this->orgA->uuid, $this->orgB->uuid])
-        ->not->toContain($this->orgC->uuid);
+        ->assertJsonPath('data.organizacion_activa.uuid', $this->orgA->uuid)
+        ->assertJsonPath('data.requiere_seleccion_organizacion', false);
+    expect(collect($r->json('data.organizaciones'))->pluck('uuid')->all())->toBe([$this->orgA->uuid]);
+    mtIniciarSesion('beto@demo.test', $this->orgB->slug)->assertOk()->assertJsonPath('data.organizacion_activa.uuid', $this->orgB->uuid);
+    mtIniciarSesion('beto@demo.test', $this->orgC->slug)->assertStatus(401);
 
     // Sin elegir, ninguna ruta de negocio responde con datos.
     mtComoSpaEn($this->beto, null)->getJson('/api/v1/organizacion/contexto')
@@ -133,8 +135,8 @@ it('ACC-02: con varias membresías pide elegir y no lista la organización suspe
         ->assertJsonPath('data.requiere_seleccion_organizacion', true);
 });
 
-it('ACC-03: sin membresías inicia sesión pero la API no entrega datos', function () {
-    mtIniciarSesion('fede@demo.test')->assertOk()->assertJsonPath('data.sin_organizaciones', true);
+it('ACC-03: sin membresías no entra por ningún portal y la API no entrega datos', function () {
+    mtIniciarSesion('fede@demo.test')->assertStatus(401);
 
     mtComoSpaEn($this->fede, null)->getJson('/api/v1/activos')
         ->assertStatus(403)->assertJsonPath('error.code', 'SIN_ORGANIZACIONES');
@@ -143,9 +145,8 @@ it('ACC-03: sin membresías inicia sesión pero la API no entrega datos', functi
 });
 
 it('ACC-04: una membresía revocada no da acceso ni aparece en la lista', function () {
-    mtIniciarSesion('gaby@demo.test')->assertOk()
-        ->assertJsonPath('data.sin_organizaciones', true)
-        ->assertJsonPath('data.organizaciones', []);
+    mtIniciarSesion('gaby@demo.test', $this->orgB->slug)->assertStatus(401);
+    mtIniciarSesion('gaby@demo.test')->assertStatus(401);
 
     mtComoSpaEn($this->gaby, null)->postJson('/api/v1/contexto/organizacion', ['organizacion' => $this->orgB->uuid])
         ->assertStatus(403)->assertJsonPath('error.code', 'ORGANIZACION_NO_DISPONIBLE');

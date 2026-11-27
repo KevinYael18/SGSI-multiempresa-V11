@@ -5,6 +5,7 @@ import router from './router';
 import './assets/styles/base.css';
 
 import { useAuthStore } from './stores/auth';
+import { portalActual } from './portal';
 import { useOrganizacionStore } from './stores/organizacion';
 import { iniciarPwa } from './pwa/servicio';
 
@@ -52,7 +53,7 @@ window.addEventListener('sgsi:dos-factores-requerido', async () => {
 
 // Identidad de la organización (nombre, logo, tema) antes de montar: no bloquea;
 // si falla, se ve la identidad inicial de tokens.css.
-useOrganizacionStore().cargarPublica();
+useOrganizacionStore().cargarPublica(portalActual());
 
 app.mount('#app');
 

@@ -361,9 +361,15 @@ it('SUSG-03: al reactivar la cuenta global cada membresía vuelve con su estado 
 
 // --------------------------------------------- Varias organizaciones (MULTI)
 
-it('MULTI-01: permisos distintos en A y B; C (suspendida) no aparece', function () {
-    $r = $this->postJson('/api/v1/login', ['email' => 'beto@demo.test', 'password' => MT2_CLAVE])->assertOk();
-    expect(collect($r->json('data.organizaciones'))->pluck('uuid')->all())->toEqualCanonicalizing([$this->orgA->uuid, $this->orgB->uuid]);
+it('MULTI-01: cada portal da la organización y los permisos de ESA membresía; C (suspendida) no admite', function () {
+    $a = $this->postJson('/api/v1/login', ['email' => 'beto@demo.test', 'password' => MT2_CLAVE])->assertOk();
+    expect(collect($a->json('data.organizaciones'))->pluck('uuid')->all())->toBe([$this->orgA->uuid])
+        ->and($a->json('data.rol_clave'))->toBe(PlantillasRoles::AUDITOR);
+    app('session')->driver()->invalidate();
+    $b = $this->postJson('/api/v1/login', ['email' => 'beto@demo.test', 'password' => MT2_CLAVE, 'organizacion' => $this->orgB->slug])->assertOk();
+    expect($b->json('data.organizacion_activa.uuid'))->toBe($this->orgB->uuid)->and($b->json('data.rol_clave'))->toBe(PlantillasRoles::CONSULTA);
+    app('session')->driver()->invalidate();
+    $this->postJson('/api/v1/login', ['email' => 'beto@demo.test', 'password' => MT2_CLAVE, 'organizacion' => $this->orgC->slug])->assertStatus(401);
 });
 
 it('MULTI-02: en B (consulta) beto no puede hacer una acción de auditor de A', function () {

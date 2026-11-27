@@ -5,7 +5,8 @@
       <span class="auth-marco__franja" aria-hidden="true" />
       <div class="auth-marco__logo-placa">
         <img v-if="organizacion.logo('principal')" :src="organizacion.logo('principal')" :alt="organizacion.nombre" />
-        <img v-else src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" width="720" height="462" />
+        <img v-else-if="organizacion.esInstalacion" src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" width="720" height="462" />
+        <span v-else class="logo-texto">{{ organizacion.nombreCorto }}</span>
       </div>
       <span v-if="icono" class="auth-marco__icono"><AppIcon :name="icono" :size="22" /></span>
       <slot />

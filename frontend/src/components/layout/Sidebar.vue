@@ -11,8 +11,9 @@
           <img :src="organizacion.logo(compacto ? 'compacto' : 'principal')" :alt="organizacion.nombre"
                class="sidebar__logo" :class="{ 'sidebar__logo--marca': compacto, 'sidebar__logo--placa': organizacion.logoOscuro }" />
         </template>
-        <img v-else-if="!compacto" src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" class="sidebar__logo" width="720" height="462" />
-        <img v-else src="../../assets/logo-uptex-marca.png" :alt="organizacion.nombre" class="sidebar__logo sidebar__logo--marca" width="480" height="223" />
+        <img v-else-if="!compacto && organizacion.esInstalacion" src="../../assets/logo-uptex-completo.png" :alt="organizacion.nombre" class="sidebar__logo" width="720" height="462" />
+        <img v-else-if="organizacion.esInstalacion" src="../../assets/logo-uptex-marca.png" :alt="organizacion.nombre" class="sidebar__logo sidebar__logo--marca" width="480" height="223" />
+        <span v-else class="logo-texto">{{ organizacion.nombreCorto }}</span>
       </RouterLink>
       <button class="sidebar__cerrar-movil" aria-label="Cerrar menú" @click="ui.cerrarMenuMovil()">
         <AppIcon name="cerrar" :size="20" />

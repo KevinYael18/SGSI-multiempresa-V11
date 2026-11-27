@@ -40,7 +40,7 @@ class IncidenteReportadoNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage())
-            ->subject('SGSI UPTex — Nuevo incidente reportado')
+            ->subject(\App\Support\Marca\NombreMarca::corto() . ' — Nuevo incidente reportado')
             ->line("Se reportó un nuevo incidente: {$this->incidente->titulo}");
     }
 }

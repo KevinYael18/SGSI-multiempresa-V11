@@ -62,3 +62,28 @@ describe('administrador de una organización NUEVA sin 2FA', () => {
         expect(router.currentRoute.value.name).toBe('perfil');
     });
 });
+
+describe('portal de acceso por organización', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        localStorage.clear();
+    });
+
+    it('/login lleva al portal de la última organización usada (o al de la instalación)', async () => {
+        const { fijarPortal, portalActual } = await import('../portal');
+        expect(portalActual()).toBe('principal');
+        await router.push('/login');
+        expect(router.currentRoute.value.fullPath).toBe('/acceso/principal');
+
+        fijarPortal('plantel-texcoco');
+        await router.push('/login?redirect=/activos');
+        expect(router.currentRoute.value.name).toBe('login-portal');
+        expect(router.currentRoute.value.params.portal).toBe('plantel-texcoco');
+        expect(router.currentRoute.value.query.redirect).toBe('/activos');
+    });
+
+    it('un valor de portal no válido se ignora', async () => {
+        const { fijarPortal } = await import('../portal');
+        expect(fijarPortal('../../malo')).toBe('principal');
+    });
+});

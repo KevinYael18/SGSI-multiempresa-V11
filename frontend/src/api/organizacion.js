@@ -2,7 +2,7 @@ import http from './http';
 
 /** Plataforma configurable: organización, identidad visual, módulos y estructura. */
 export default {
-    publica: () => http.get('/v1/organizacion/publica'),
+    publica: (portal = null) => http.get('/v1/organizacion/publica', { params: portal ? { portal } : {} }),
     contexto: () => http.get('/v1/organizacion/contexto'),
     // Multiempresa F1: activa otra organización de la que la cuenta es miembro.
     cambiarActiva: (uuid) => http.post('/v1/contexto/organizacion', { organizacion: uuid }),

@@ -41,7 +41,7 @@
 {{ $salutation }}
 @else
 Atentamente,<br>
-SGSI UPTex
+{{ \App\Support\Marca\NombreMarca::corto() }}
 @endif
 
 {{-- Subcopia --}}

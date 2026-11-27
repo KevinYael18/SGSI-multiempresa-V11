@@ -39,7 +39,7 @@ class AccionCorrectivaVencidaNotification extends Notification implements Should
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage())
-            ->subject('SGSI UPTex — Acción correctiva vencida')
+            ->subject(\App\Support\Marca\NombreMarca::corto() . ' — Acción correctiva vencida')
             ->greeting("Hola {$notifiable->nombre},")
             ->line("La acción correctiva #{$this->accion->id} bajo su responsabilidad venció el {$this->accion->fecha_compromiso->toDateString()}.")
             // La SPA no tiene vista de detalle por acción (solo el listado, igual

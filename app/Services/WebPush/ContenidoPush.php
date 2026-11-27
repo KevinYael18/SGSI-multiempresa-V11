@@ -30,7 +30,7 @@ final class ContenidoPush
     {
         $tipo = $notificacion['tipo'];
         $datos = $notificacion['datos'];
-        [$titulo, $urgente] = self::TIPOS[$tipo] ?? ['SGSI UPTex', false];
+        [$titulo, $urgente] = self::TIPOS[$tipo] ?? [\App\Support\Marca\NombreMarca::corto(), false];
 
         return [
             'titulo' => $titulo,
