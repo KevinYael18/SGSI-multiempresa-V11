@@ -62,7 +62,9 @@
 
 <script setup>
 import { useOrganizacionStore } from '../../stores/organizacion';
+import { useAuthStore } from '../../stores/auth';
 const organizacion = useOrganizacionStore();
+const auth = useAuthStore();
 import { computed, ref } from 'vue';
 import perfilApi from '../../api/perfil';
 import { useToastStore } from '../../stores/toast';
@@ -163,6 +165,9 @@ function confirmar() {
         fase.value = 'codigos';
         emit('cambio', true);
         toast.exito('Verificación en dos pasos activada.');
+        // Relee la sesión: ya no está «2FA pendiente» y la navegación queda libre
+        // (p. ej. hacia el asistente inicial de una organización nueva) sin recargar.
+        await auth.resolverSesion();
     });
 }
 
