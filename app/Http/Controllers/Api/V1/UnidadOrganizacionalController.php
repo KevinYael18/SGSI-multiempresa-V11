@@ -63,7 +63,7 @@ class UnidadOrganizacionalController extends Controller
             'ubicaciones' => $departamento->ubicaciones()->count(),
             'usuarios con alcance' => $departamento->usuariosConAlcance()->count(),
             'subunidades' => $departamento->hijos()->count(),
-            'laboratorios' => DB::table('laboratorios')->where('departamento_id', $departamento->id)->count(),
+            'laboratorios' => \App\Models\Laboratorio::query()->where('departamento_id', $departamento->id)->count(),
         ];
         $enUso = array_filter($enUso);
         if ($enUso !== []) {

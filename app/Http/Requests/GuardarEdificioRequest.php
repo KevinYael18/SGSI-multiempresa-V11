@@ -19,8 +19,8 @@ class GuardarEdificioRequest extends FormRequest
         $actual = $this->route('edificio');
 
         return [
-            'nombre' => [$actual ? 'sometimes' : 'required', 'string', 'max:120', Rule::unique('edificios', 'nombre')->ignore($actual?->id)],
-            'clave' => ['sometimes', 'nullable', 'string', 'max:20', Rule::unique('edificios', 'clave')->ignore($actual?->id)],
+            'nombre' => [$actual ? 'sometimes' : 'required', 'string', 'max:120', Rule::unique('edificios', 'nombre')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())->ignore($actual?->id)],
+            'clave' => ['sometimes', 'nullable', 'string', 'max:20', Rule::unique('edificios', 'clave')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())->ignore($actual?->id)],
             'descripcion' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }

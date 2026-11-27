@@ -79,8 +79,8 @@ class UbicacionController extends Controller
         $req = $actual ? 'sometimes' : 'required';
         $datos = $request->validate([
             'nombre' => [$req, 'string', 'max:120'],
-            'departamento_id' => [$req, 'integer', 'exists:departamentos,id'],
-            'edificio_id' => ['sometimes', 'nullable', 'integer', 'exists:edificios,id'],
+            'departamento_id' => [$req, 'integer', new \App\Rules\ExisteEnOrganizacion('departamentos')],
+            'edificio_id' => ['sometimes', 'nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('edificios')],
             'piso' => ['sometimes', 'nullable', 'string', 'max:30'],
             'tipo_espacio' => ['sometimes', 'nullable', Rule::in(array_keys(Ubicacion::TIPOS_ESPACIO))],
         ], [

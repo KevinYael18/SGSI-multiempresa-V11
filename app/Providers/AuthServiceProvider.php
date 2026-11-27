@@ -84,9 +84,22 @@ class AuthServiceProvider extends ServiceProvider
         // Multiempresa F2 (diseño §12, ADR-03/04): el administrador DE LA ORGANIZACIÓN
         // ACTIVA (clave_sistema, nunca el nombre visible) tiene todas las capacidades
         // organizacionales, pero nunca las de plataforma (`plataforma.*`).
-        Gate::before(function (Usuario $usuario, string $ability) {
+        Gate::before(function (Usuario $usuario, string $ability, array $argumentos = []) {
             if (str_starts_with($ability, 'plataforma.')) {
                 return null;
+            }
+
+            // Capa L4 (multiempresa F5): un registro de OTRA organización nunca se
+            // autoriza, aunque el rol tenga el permiso (defensa si el scope fallara).
+            $contexto = app(\App\Support\ContextoOrganizacion::class)->id();
+            foreach ($argumentos as $argumento) {
+                if ($argumento instanceof \Illuminate\Database\Eloquent\Model
+                    && in_array(\App\Models\Concerns\PerteneceAOrganizacion::class, class_uses_recursive($argumento), true)) {
+                    $duena = $argumento->getAttribute('organizacion_id');
+                    if ($duena !== null && ($contexto === null || (int) $duena !== $contexto)) {
+                        return false;
+                    }
+                }
             }
 
             return $usuario->esAdministradorDeOrganizacion() ? true : null;

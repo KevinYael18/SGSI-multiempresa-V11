@@ -30,10 +30,11 @@ class ControlIsoService
         $anterior = $control->estado_implementacion->value;
 
         return DB::transaction(function () use ($control, $nuevoEstado, $usuarioId, $anterior) {
-            $actualizado = $this->controles->actualizar($control, ['estado_implementacion' => $nuevoEstado->value]);
-            event(new ControlIsoActualizado($actualizado, $anterior, $usuarioId));
+            // El estado es de la organización activa (organizacion_controles); el catálogo no cambia.
+            $control->establecerEstado($nuevoEstado, $usuarioId);
+            event(new ControlIsoActualizado($control, $anterior, $usuarioId));
 
-            return $actualizado;
+            return $control;
         });
     }
 

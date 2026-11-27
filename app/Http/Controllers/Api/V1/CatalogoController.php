@@ -70,8 +70,12 @@ class CatalogoController extends Controller
             : ['id', 'nombre', 'email'];
 
         return response()->json([
+            // Multiempresa F5: solo MIEMBROS activos de la organización activa.
             'data' => Usuario::query()
                 ->where('estado', 'activo')
+                ->whereHas('membresias', fn ($q) => $q
+                    ->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->exigir()->id)
+                    ->where('estado', \App\Enums\EstadoMembresia::Activa->value))
                 ->orderBy('nombre')
                 ->get($columnas),
         ]);

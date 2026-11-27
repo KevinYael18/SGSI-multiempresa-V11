@@ -29,7 +29,7 @@ final class Bitacora
             CacheVersionado::invalidar('dashboard-kpis');
         }
 
-        return ActivityLog::query()->create([
+        return ActivityLog::registrar([
             'entidad' => $entidad,
             'entidad_id' => $entidadId,
             'usuario_id' => $usuarioId,

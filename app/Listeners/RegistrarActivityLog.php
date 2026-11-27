@@ -16,7 +16,7 @@ class RegistrarActivityLog
 {
     public function handle(UsuarioAutenticado $event): void
     {
-        ActivityLog::query()->create([
+        ActivityLog::registrar([
             'entidad' => 'usuarios',
             'entidad_id' => $event->usuario->id,
             'usuario_id' => $event->usuario->id,

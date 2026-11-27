@@ -24,12 +24,12 @@ class IaRiesgoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'activo_id' => ['required', 'integer', 'exists:activos,id'],
-            'amenaza_id' => ['required', 'integer', 'exists:amenazas,id'],
-            'vulnerabilidad_id' => ['nullable', 'integer', 'exists:vulnerabilidades,id'],
+            'activo_id' => ['required', 'integer', new \App\Rules\ExisteEnOrganizacion('activos')],
+            'amenaza_id' => ['required', 'integer', new \App\Rules\ExisteEnOrganizacion('amenazas', 'id', true)],
+            'vulnerabilidad_id' => ['nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('vulnerabilidades', 'id', true)],
             'descripcion' => ['nullable', 'string', 'max:500'],
             // Al editar un riesgo existente: el análisis queda asociado a él.
-            'riesgo_id' => ['nullable', 'integer', 'exists:riesgos,id'],
+            'riesgo_id' => ['nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('riesgos')],
         ];
     }
 

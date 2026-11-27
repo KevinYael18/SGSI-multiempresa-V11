@@ -149,7 +149,7 @@ class Usuario extends Authenticatable
 
     public function departamentosConAlcance(): BelongsToMany
     {
-        return $this->belongsToMany(Departamento::class, 'user_department_scope', 'usuario_id', 'departamento_id');
+        return $this->belongsToMany(Departamento::class, 'user_department_scope', 'usuario_id', 'departamento_id')->withPivotValue('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id());
     }
 
     public function activosResponsable(): HasMany

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Ubicacion extends Model
 {
+    use PerteneceAOrganizacion;
+
     protected $table = 'ubicaciones';
     protected $fillable = ['departamento_id', 'edificio_id', 'nombre', 'edificio', 'piso', 'tipo_espacio'];
 

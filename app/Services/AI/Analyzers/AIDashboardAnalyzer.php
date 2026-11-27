@@ -102,8 +102,8 @@ final class AIDashboardAnalyzer
             $i['acciones_correctivas_vencidas'] = AccionCorrectiva::query()->where('estado', '!=', 'cerrada')->whereDate('fecha_compromiso', '<', now())->count();
         }
         if (in_array('cumplimiento', $modulos, true)) {
-            $aplicables = ControlIso::query()->where('estado_implementacion', '!=', 'no_aplica')->count();
-            $implementados = ControlIso::query()->where('estado_implementacion', 'implementado')->count();
+            $aplicables = ControlIso::query()->enEstado(['no_implementado', 'en_proceso', 'implementado'])->count();
+            $implementados = ControlIso::query()->enEstado('implementado')->count();
             $i['controles_implementados'] = $implementados;
             $i['controles_aplicables'] = $aplicables;
             $i['cumplimiento_anexo_a_pct'] = $aplicables > 0 ? round($implementados * 100 / $aplicables, 1) : 0;

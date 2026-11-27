@@ -36,11 +36,14 @@ class AmenazasVulnerabilidadesSeeder extends Seeder
             ['nombre' => 'Falta de monitoreo/logging centralizado', 'categoria' => 'tecnica'],
         ];
 
-        foreach ($amenazas as $a) {
-            Amenaza::query()->firstOrCreate(['nombre' => $a['nombre']], $a);
-        }
-        foreach ($vulnerabilidades as $v) {
-            Vulnerabilidad::query()->firstOrCreate(['nombre' => $v['nombre']], $v);
-        }
+        // Catálogo GLOBAL (organizacion_id NULL): de solo lectura para las organizaciones (multiempresa F5).
+        app(\App\Support\ContextoOrganizacion::class)->comoPlataforma(function () use ($amenazas, $vulnerabilidades) {
+            foreach ($amenazas as $a) {
+                Amenaza::query()->whereNull('organizacion_id')->firstOrCreate(['nombre' => $a['nombre']], $a);
+            }
+            foreach ($vulnerabilidades as $v) {
+                Vulnerabilidad::query()->whereNull('organizacion_id')->firstOrCreate(['nombre' => $v['nombre']], $v);
+            }
+        });
     }
 }

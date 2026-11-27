@@ -11,7 +11,7 @@ class RegistrarActivityLogGenerico
 {
     public function handle(RegistraBitacora $evento): void
     {
-        ActivityLog::query()->create([
+        ActivityLog::registrar([
             'entidad' => $evento->entidad(),
             'entidad_id' => $evento->entidadId(),
             'usuario_id' => $evento->usuarioId(),

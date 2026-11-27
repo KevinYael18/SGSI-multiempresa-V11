@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Laboratorio de cómputo dentro de un edificio; agrupa computadoras individuales. */
 class Laboratorio extends Model
 {
+    use PerteneceAOrganizacion;
+
     protected $table = 'laboratorios';
 
     protected $fillable = ['edificio_id', 'departamento_id', 'ubicacion_id', 'responsable_id', 'nombre', 'clave', 'capacidad', 'descripcion'];

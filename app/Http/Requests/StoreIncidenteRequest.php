@@ -16,7 +16,7 @@ class StoreIncidenteRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'activo_id' => ['nullable', 'exists:activos,id'],
+            'activo_id' => ['nullable', new \App\Rules\ExisteEnOrganizacion('activos')],
             'titulo' => ['required', 'string', 'max:150'],
             'descripcion' => ['nullable', 'string', 'max:10000'],
             'fecha_deteccion' => ['required', 'date', 'before_or_equal:now'],

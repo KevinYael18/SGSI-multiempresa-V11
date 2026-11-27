@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\TieneUuidPublico;
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** Documento autorizado de la base de conocimiento (RAG) del asistente. */
 class IaDocumentoConocimiento extends Model
 {
-    use SoftDeletes, TieneUuidPublico;
+    use SoftDeletes, TieneUuidPublico, PerteneceAOrganizacion;
 
     public const CATEGORIAS = ['institucional', 'procedimiento', 'politica', 'tecnica', 'normativa'];
 

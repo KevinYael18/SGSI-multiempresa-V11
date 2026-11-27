@@ -185,7 +185,8 @@ it('CTX-03: activar una organización sin membresía responde 403 sin revelar si
     $sinMembresia->assertStatus(403);
     expect($inexistente->status())->toBe(403)
         ->and($inexistente->json('error'))->toEqual($sinMembresia->json('error'));
-    expect(ActivityLog::query()->where('entidad_id', $this->fede->id)->where('cambios->evento', 'cambio_organizacion_denegado')->count())->toBe(2);
+    // F5: eventos de la organización de la membresía (o plataforma): vista de plataforma.
+    expect(app(ContextoOrganizacion::class)->comoPlataforma(fn () => ActivityLog::query()->where('entidad_id', $this->fede->id)->where('cambios->evento', 'cambio_organizacion_denegado')->count()))->toBe(2);
 });
 
 it('CTX-03: el cambio a una organización válida activa la nueva y deja rastro', function () {
@@ -326,6 +327,7 @@ it('la organización y el usuario de una membresía son inmutables', function ()
 
 it('ContextoOrganizacion::exigir() falla sin contexto (fail-closed) y ejecutarEn() restaura el anterior', function () {
     $ctx = app(ContextoOrganizacion::class);
+    $ctx->limpiar(); // F5: el código de prueba tiene un contexto por defecto
     expect(fn () => $ctx->exigir())->toThrow(\App\Exceptions\ContextoOrganizacionalRequeridoException::class);
 
     $ctx->establecer($this->orgA);
@@ -342,6 +344,7 @@ it('ContextoOrganizacion::exigir() falla sin contexto (fail-closed) y ejecutarEn
 });
 
 it('OrganizacionService::actual() usa el contexto y, sin él, conserva la organización de la instalación', function () {
+    app(ContextoOrganizacion::class)->limpiar();
     $servicio = app(OrganizacionService::class);
     expect($servicio->actual()->id)->toBe($this->orgA->id);
 
@@ -351,6 +354,7 @@ it('OrganizacionService::actual() usa el contexto y, sin él, conserva la organi
 });
 
 it('el contexto no se filtra a la petición siguiente', function () {
+    app(ContextoOrganizacion::class)->limpiar(); // F5: sin el contexto por defecto del código de prueba
     mtComoSpaEn($this->carla, $this->orgB)->getJson('/api/v1/organizacion/contexto')->assertOk();
     expect(app(ContextoOrganizacion::class)->tieneContexto())->toBeFalse();
 });

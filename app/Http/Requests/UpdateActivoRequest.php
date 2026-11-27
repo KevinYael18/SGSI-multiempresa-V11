@@ -21,7 +21,7 @@ class UpdateActivoRequest extends FormRequest
             'confidencialidad' => ['sometimes', 'integer', 'between:1,5'],
             'integridad' => ['sometimes', 'integer', 'between:1,5'],
             'disponibilidad' => ['sometimes', 'integer', 'between:1,5'],
-            'ubicacion_id' => ['sometimes', 'nullable', 'exists:ubicaciones,id'],
+            'ubicacion_id' => ['sometimes', 'nullable', new \App\Rules\ExisteEnOrganizacion('ubicaciones')],
             'responsable_id' => ['sometimes', 'nullable', 'exists:usuarios,id'],
             // Ficha técnica dinámica (validación detallada en FichaTecnicaActivoService).
             'subtipo' => ['sometimes', 'nullable', 'string', 'max:40'],

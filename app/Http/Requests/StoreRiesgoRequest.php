@@ -16,9 +16,9 @@ class StoreRiesgoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'activo_id' => ['required', 'exists:activos,id'],
-            'amenaza_id' => ['required', 'exists:amenazas,id'],
-            'vulnerabilidad_id' => ['required', 'exists:vulnerabilidades,id'],
+            'activo_id' => ['required', new \App\Rules\ExisteEnOrganizacion('activos')],
+            'amenaza_id' => ['required', new \App\Rules\ExisteEnOrganizacion('amenazas', 'id', true)],
+            'vulnerabilidad_id' => ['required', new \App\Rules\ExisteEnOrganizacion('vulnerabilidades', 'id', true)],
             'probabilidad' => ['required', 'integer', 'between:1,5'],
             'impacto' => ['nullable', 'integer', 'between:1,5'],
             'tipo_tratamiento' => ['nullable', 'in:mitigar,transferir,evitar,aceptar'],

@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Departamento extends Model
 {
-    use HasFactory;
+    use HasFactory, PerteneceAOrganizacion;
 
     protected $table = 'departamentos';
     protected $fillable = ['clave', 'nombre', 'parent_id', 'tipo_unidad', 'descripcion', 'activo', 'orden'];
@@ -41,6 +42,6 @@ class Departamento extends Model
 
     public function usuariosConAlcance(): BelongsToMany
     {
-        return $this->belongsToMany(Usuario::class, 'user_department_scope', 'departamento_id', 'usuario_id');
+        return $this->belongsToMany(Usuario::class, 'user_department_scope', 'departamento_id', 'usuario_id')->withPivotValue('organizacion_id', $this->organizacionDePivote());
     }
 }

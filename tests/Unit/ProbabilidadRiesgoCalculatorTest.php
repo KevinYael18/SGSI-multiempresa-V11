@@ -11,12 +11,14 @@ use App\Support\ProbabilidadRiesgoCalculator;
 
 function crearControlIsoPrueba(string $codigo, string $estado = 'no_implementado'): ControlIso
 {
-    return ControlIso::create([
+    $control = ControlIso::create([
         'codigo' => $codigo,
         'nombre' => 'Control de prueba '.$codigo,
         'categoria' => CategoriaControlIso::cases()[0]->value,
-        'estado_implementacion' => $estado,
     ]);
+    $control->establecerEstado($estado); // F5: el estado es de la organización activa
+
+    return $control;
 }
 
 function calcularProbabilidadPrueba(Activo $activo, string $categoriaAmenaza, string $nombreVulnerabilidad): int

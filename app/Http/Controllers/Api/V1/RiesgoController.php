@@ -39,7 +39,7 @@ class RiesgoController extends Controller
     {
         $this->authorize('viewAny', Riesgo::class);
 
-        $request->validate(['activo_id' => ['required', 'integer', 'exists:activos,id']]);
+        $request->validate(['activo_id' => ['required', 'integer', new \App\Rules\ExisteEnOrganizacion('activos')]]);
 
         $activoId = (int) $request->integer('activo_id');
 
@@ -55,9 +55,9 @@ class RiesgoController extends Controller
         $this->authorize('viewAny', Riesgo::class);
 
         $datos = $request->validate([
-            'activo_id' => ['required', 'integer', 'exists:activos,id'],
-            'amenaza_id' => ['nullable', 'integer', 'exists:amenazas,id'],
-            'vulnerabilidad_id' => ['nullable', 'integer', 'exists:vulnerabilidades,id'],
+            'activo_id' => ['required', 'integer', new \App\Rules\ExisteEnOrganizacion('activos')],
+            'amenaza_id' => ['nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('amenazas', 'id', true)],
+            'vulnerabilidad_id' => ['nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('vulnerabilidades', 'id', true)],
         ]);
 
         return response()->json(['data' => $this->service->sugerencia(

@@ -271,10 +271,10 @@ class InventarioService
     /** Controles del Anexo A sugeridos para un equipo (los que existan en el catálogo). */
     public function controlesSugeridos(): Collection
     {
-        return ControlIso::query()
+        return ControlIso::query()->select(['controles_iso.id', 'codigo', 'nombre'])
             ->whereIn('codigo', array_keys(InventarioCatalogos::CONTROLES_SUGERIDOS_COMPUTADORA))
             ->orderBy('id')
-            ->get(['id', 'codigo', 'nombre', 'estado_implementacion']);
+            ->get();
     }
 
     private function activoVinculable(int $activoId): Activo

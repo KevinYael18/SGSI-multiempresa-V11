@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\EstadoDocumento;
 use App\Models\Concerns\TieneUuidPublico;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Documento extends Model
 {
-    use HasFactory, SoftDeletes, TieneUuidPublico;
+    use HasFactory, SoftDeletes, TieneUuidPublico, PerteneceAOrganizacion;
 
     protected $table = 'documentos';
     protected $fillable = ['titulo', 'estado', 'version_actual', 'publicado_por', 'publicado_en'];

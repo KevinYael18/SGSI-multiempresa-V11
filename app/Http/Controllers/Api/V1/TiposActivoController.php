@@ -26,7 +26,7 @@ class TiposActivoController extends Controller
         $datos = CatalogoTiposActivo::paraFrontend();
         // Controles sugeridos con su id (solo sugerencia: vincular no implica cumplir).
         $codigos = collect($datos['tipos'])->pluck('controles_sugeridos')->flatten()->unique()->values();
-        $datos['controles'] = ControlIso::query()->whereIn('codigo', $codigos)->get(['id', 'codigo', 'nombre', 'estado_implementacion']);
+        $datos['controles'] = ControlIso::query()->select(['controles_iso.id', 'codigo', 'nombre'])->whereIn('codigo', $codigos)->get();
 
         return response()->json(['data' => $datos]);
     }

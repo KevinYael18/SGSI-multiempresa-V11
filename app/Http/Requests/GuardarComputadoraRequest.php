@@ -47,12 +47,12 @@ class GuardarComputadoraRequest extends FormRequest
         $reqCia = $esAlta && !$vinculaActivo ? 'required' : 'sometimes';
 
         return [
-            'activo_id' => ['sometimes', 'nullable', 'integer', 'exists:activos,id'],
-            'laboratorio_id' => ['sometimes', 'nullable', 'integer', 'exists:laboratorios,id'],
+            'activo_id' => ['sometimes', 'nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('activos')],
+            'laboratorio_id' => ['sometimes', 'nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('laboratorios')],
             'nombre_equipo' => [$req, 'string', 'max:100'],
-            'numero_inventario' => ['sometimes', 'nullable', 'string', 'max:60', Rule::unique('computadoras', 'numero_inventario')->ignore($idActual)],
-            'numero_serie' => ['sometimes', 'nullable', 'string', 'max:100', Rule::unique('computadoras', 'numero_serie')->ignore($idActual)],
-            'direccion_mac' => ['sometimes', 'nullable', 'regex:/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', Rule::unique('computadoras', 'direccion_mac')->ignore($idActual)],
+            'numero_inventario' => ['sometimes', 'nullable', 'string', 'max:60', Rule::unique('computadoras', 'numero_inventario')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())->ignore($idActual)],
+            'numero_serie' => ['sometimes', 'nullable', 'string', 'max:100', Rule::unique('computadoras', 'numero_serie')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())->ignore($idActual)],
+            'direccion_mac' => ['sometimes', 'nullable', 'regex:/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', Rule::unique('computadoras', 'direccion_mac')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())->ignore($idActual)],
             'direccion_ip' => ['sometimes', 'nullable', 'ip'],
             'ubicacion_fisica' => ['sometimes', 'nullable', 'string', 'max:120'],
             'estado_operativo' => ['sometimes', 'in:' . C::claves(C::ESTADOS_OPERATIVOS)],
@@ -87,7 +87,7 @@ class GuardarComputadoraRequest extends FormRequest
             'confidencialidad' => [$reqCia, 'integer', 'between:1,5'],
             'integridad' => [$reqCia, 'integer', 'between:1,5'],
             'disponibilidad' => [$reqCia, 'integer', 'between:1,5'],
-            'departamento_id' => ['sometimes', 'nullable', 'integer', 'exists:departamentos,id'],
+            'departamento_id' => ['sometimes', 'nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('departamentos')],
             'responsable_id' => ['sometimes', 'nullable', 'integer', 'exists:usuarios,id'],
             'controles_iso_ids' => ['sometimes', 'array'],
             'controles_iso_ids.*' => ['integer', 'exists:controles_iso,id'],

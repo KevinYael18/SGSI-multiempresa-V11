@@ -46,7 +46,12 @@ trait PerteneceAOrganizacion
             }
             $contexto = $ctx->id();
             if ($contexto === null) {
-                throw new ContextoOrganizacionalRequeridoException('Alta de ' . $modelo->getTable() . ' sin organización activa.');
+                // Sin contexto (jobs, consola): solo con la organización EXPLÍCITA; nunca se adivina.
+                if ($modelo->getAttribute('organizacion_id') === null) {
+                    throw new ContextoOrganizacionalRequeridoException('Alta de ' . $modelo->getTable() . ' sin organización activa.');
+                }
+
+                return;
             }
             $actual = $modelo->getAttribute('organizacion_id');
             if ($actual !== null && (int) $actual !== $contexto) {
@@ -96,6 +101,17 @@ trait PerteneceAOrganizacion
     public function organizacion(): BelongsTo
     {
         return $this->belongsTo(Organizacion::class);
+    }
+
+    /**
+     * Organización que se escribe y filtra en las tablas pivote (`withPivotValue`).
+     * La del propio registro o, en una instancia vacía (carga ansiosa), la activa.
+     */
+    protected function organizacionDePivote(): ?int
+    {
+        $propia = $this->getAttribute('organizacion_id');
+
+        return $propia !== null ? (int) $propia : app(ContextoOrganizacion::class)->id();
     }
 
     public function esGlobal(): bool

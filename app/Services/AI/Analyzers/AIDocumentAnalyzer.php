@@ -93,7 +93,8 @@ final class AIDocumentAnalyzer
         }
         $contenido = (string) $disco->get($ruta);
 
-        return Cache::remember('ia-doc-texto:' . hash('sha256', $contenido), now()->addDay(),
+        // Caché por organización (multiempresa F5, diseño §26).
+        return Cache::remember(\App\Support\CacheOrganizacion::clave('ia-doc-texto', hash('sha256', $contenido)), now()->addDay(),
             fn () => $this->extractor->extraer($contenido, basename($ruta), $disco->mimeType($ruta) ?: null, $usuarioId));
     }
 

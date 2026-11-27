@@ -177,7 +177,7 @@ class ComputadoraController extends Controller
             'confidencialidad' => ['required', 'integer', 'between:1,5'],
             'integridad' => ['required', 'integer', 'between:1,5'],
             'disponibilidad' => ['required', 'integer', 'between:1,5'],
-            'departamento_id' => ['nullable', 'integer', 'exists:departamentos,id'],
+            'departamento_id' => ['nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('departamentos')],
             'duplicados' => ['required', 'in:omitir,actualizar'],
             'controles_iso_ids' => ['sometimes', 'array'],
             'controles_iso_ids.*' => ['integer', 'exists:controles_iso,id'],
@@ -199,7 +199,7 @@ class ComputadoraController extends Controller
 
         return [
             'archivo' => ['required', 'file', "max:{$maxKb}", 'mimes:xlsx,csv,txt'],
-            'laboratorio_id' => ['nullable', 'integer', 'exists:laboratorios,id'],
+            'laboratorio_id' => ['nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('laboratorios')],
         ];
     }
 

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class IaFragmentoDocumento extends Model
 {
+    use PerteneceAOrganizacion;
+
     protected $table = 'ia_fragmentos_documento';
 
     protected $fillable = ['documento_id', 'orden', 'contenido', 'embedding', 'modelo_embedding', 'sospechoso'];

@@ -5,10 +5,51 @@ declare(strict_types=1);
 namespace Tests;
 
 use Illuminate\Contracts\Console\Kernel;
+use App\Models\Organizacion;
+use App\Support\ContextoOrganizacion;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Schema;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * Multiempresa F5: el código de PRUEBA (fábricas, aserciones) trabaja por
+     * defecto dentro de la organización principal, como un administrador de UPTex.
+     * Las pruebas de fail-closed limpian el contexto explícitamente.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (Schema::hasTable('organizaciones')) {
+            $principal = Organizacion::query()->where('slug', 'principal')->first();
+            if ($principal !== null) {
+                app(ContextoOrganizacion::class)->establecer($principal);
+            }
+        }
+    }
+
+    /**
+     * Cada petición HTTP de prueba empieza SIN contexto (como en producción, donde
+     * el contenedor lo reinicia): solo ResolverOrganizacionActiva lo fija. Al
+     * terminar se restaura el contexto del código de prueba.
+     */
+    public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
+    {
+        $ctx = app(ContextoOrganizacion::class);
+        [$organizacion, $membresia] = [$ctx->organizacion(), $ctx->membresia()];
+        $ctx->limpiar();
+        try {
+            return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+        } finally {
+            $actual = app(ContextoOrganizacion::class);
+            $actual->limpiar();
+            if ($organizacion !== null) {
+                // Recargada: la petición pudo cambiar la organización (nombre, marca…).
+                $actual->establecer($organizacion->fresh() ?? $organizacion, $membresia?->fresh());
+            }
+        }
+    }
+
     public function createApplication()
     {
         $app = require __DIR__.'/../bootstrap/app.php';

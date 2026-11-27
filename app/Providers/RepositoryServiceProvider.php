@@ -69,4 +69,19 @@ class RepositoryServiceProvider extends ServiceProvider
         // scoped(): se reinicia en cada petición y en cada job, sin contexto residual.
         $this->app->scoped(\App\Support\ContextoOrganizacion::class);
     }
+
+    public function boot(): void
+    {
+        // Multiempresa F5: la organización activa viaja con cada trabajo en cola.
+        \App\Support\Aislamiento\ContextoEnCola::registrar();
+
+        // Multiempresa F5: la organización activa debe fijarse ANTES del route model
+        // binding (SubstituteBindings); si no, el modelo se resolvería sin contexto
+        // (fail-closed → error) o, peor, con el de otra petición.
+        $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+        if ($kernel instanceof \Illuminate\Foundation\Http\Kernel) {
+            $kernel->addToMiddlewarePriorityBefore(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\AsegurarCuentaActiva::class);
+            $kernel->addToMiddlewarePriorityBefore(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ResolverOrganizacionActiva::class);
+        }
+    }
 }

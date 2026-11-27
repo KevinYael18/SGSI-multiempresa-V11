@@ -25,7 +25,8 @@ use Illuminate\Http\UploadedFile;
 beforeEach(function () {
     $this->admin = Usuario::factory()->create(['rol_id' => Rol::factory()->create(['nombre' => 'Administrador'])->id]);
     $this->departamento = Departamento::factory()->create();
-    $this->control = ControlIso::query()->create(['codigo' => 'A.8.7', 'nombre' => 'Protección contra malware', 'categoria' => 'tecnologico', 'estado_implementacion' => 'implementado']);
+    $this->control = ControlIso::query()->create(['codigo' => 'A.8.7', 'nombre' => 'Protección contra malware', 'categoria' => 'tecnologico']);
+    $this->control->establecerEstado('implementado'); // F5: estado por organización
 });
 
 function crearLaboratorio(string $edificio = 'Edificio B', string $laboratorio = 'Laboratorio 1'): array

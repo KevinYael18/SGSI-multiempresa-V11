@@ -16,9 +16,9 @@ class UpdateRiesgoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'activo_id' => ['sometimes', 'exists:activos,id'],
-            'amenaza_id' => ['sometimes', 'exists:amenazas,id'],
-            'vulnerabilidad_id' => ['sometimes', 'exists:vulnerabilidades,id'],
+            'activo_id' => ['sometimes', new \App\Rules\ExisteEnOrganizacion('activos')],
+            'amenaza_id' => ['sometimes', new \App\Rules\ExisteEnOrganizacion('amenazas', 'id', true)],
+            'vulnerabilidad_id' => ['sometimes', new \App\Rules\ExisteEnOrganizacion('vulnerabilidades', 'id', true)],
             'probabilidad' => ['sometimes', 'integer', 'between:1,5'],
             'impacto' => ['sometimes', 'integer', 'between:1,5'],
             'tipo_tratamiento' => ['sometimes', 'nullable', 'in:mitigar,transferir,evitar,aceptar'],

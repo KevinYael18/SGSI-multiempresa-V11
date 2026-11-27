@@ -21,7 +21,7 @@ class ControlIsoRepository extends BaseRepository implements ControlIsoRepositor
     {
         return $query
             ->when($filtros['categoria'] ?? null, fn ($q, $v) => $q->where('categoria', $v))
-            ->when($filtros['estado_implementacion'] ?? null, fn ($q, $v) => $q->where('estado_implementacion', $v));
+            ->when($filtros['estado_implementacion'] ?? null, fn ($q, $v) => $q->enEstado((string) $v));
     }
 
     public function porCategoria(CategoriaControlIso $categoria): Collection
@@ -31,10 +31,6 @@ class ControlIsoRepository extends BaseRepository implements ControlIsoRepositor
 
     public function conteoPorEstado(): array
     {
-        return $this->query()
-            ->selectRaw('estado_implementacion, count(*) as total')
-            ->groupBy('estado_implementacion')
-            ->pluck('total', 'estado_implementacion')
-            ->toArray();
+        return ControlIso::conteoPorEstado(); // de la organización activa (multiempresa F5)
     }
 }

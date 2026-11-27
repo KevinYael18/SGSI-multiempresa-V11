@@ -36,7 +36,7 @@ class DashboardService
 
     public function kpisGenerales(): array
     {
-        return Cache::remember(CacheVersionado::clave('dashboard-kpis', 'generales'), now()->addMinutes(10), function () {
+        return Cache::remember(\App\Support\CacheOrganizacion::clave('dashboard-kpis', 'generales'), now()->addMinutes(10), function () {
             return [
                 'cumplimiento_iso' => $this->compliance->porcentajeGeneral(),
                 'cumplimiento_por_categoria' => $this->compliance->porcentajePorCategoria(),
@@ -48,8 +48,8 @@ class DashboardService
                 'activos_totales' => Activo::query()->count(),
                 // ---- Seguridad (todos calculados sobre registros reales) ----
                 'incidentes_sin_resolver' => Incidente::query()->whereIn('estado', ['abierto', 'en_analisis', 'contenido'])->count(),
-                'controles_implementados' => ControlIso::query()->where('estado_implementacion', 'implementado')->count(),
-                'controles_pendientes' => ControlIso::query()->whereIn('estado_implementacion', ['no_implementado', 'en_proceso'])->count(),
+                'controles_implementados' => ControlIso::query()->enEstado('implementado')->count(),
+                'controles_pendientes' => ControlIso::query()->enEstado(['no_implementado', 'en_proceso'])->count(),
                 'no_conformidades_abiertas' => NoConformidad::query()->whereIn('estado', ['abierta', 'en_proceso', 'vencida'])->count(),
             ] + $this->kpisInfraestructura() + $this->kpisAdministracion();
         });
@@ -73,8 +73,14 @@ class DashboardService
     private function kpisAdministracion(): array
     {
         return [
-            'usuarios_activos' => Usuario::query()->where('estado', 'activo')->count(),
-            'usuarios_suspendidos' => Usuario::query()->where('estado', 'suspendido')->count(),
+            // Multiempresa F5: personas de ESTA organización (por su membresía). Las cuentas
+            // eliminadas no cuentan (como antes; la relación de la membresía incluye eliminadas).
+            'usuarios_activos' => \App\Models\Membresia::query()->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->exigir()->id)
+                ->where('estado', \App\Enums\EstadoMembresia::Activa->value)->whereHas('usuario', fn ($q) => $q->whereNull('usuarios.deleted_at')->where('usuarios.estado', 'activo'))->count(),
+            'usuarios_suspendidos' => \App\Models\Membresia::query()->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->exigir()->id)
+                ->whereIn('estado', [\App\Enums\EstadoMembresia::Activa->value, \App\Enums\EstadoMembresia::Suspendida->value])
+                ->whereHas('usuario', fn ($u) => $u->whereNull('usuarios.deleted_at')->where(fn ($w) => $w->where('usuarios.estado', 'suspendido')
+                    ->orWhere('organizacion_membresias.estado', \App\Enums\EstadoMembresia::Suspendida->value)))->count(),
         ];
     }
 

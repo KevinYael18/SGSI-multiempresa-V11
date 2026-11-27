@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\TieneUuidPublico;
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class IaAnalisis extends Model
 {
-    use TieneUuidPublico;
+    use TieneUuidPublico, PerteneceAOrganizacion;
 
     public const ESTADOS_DECISION = ['aceptada', 'rechazada', 'parcial'];
 

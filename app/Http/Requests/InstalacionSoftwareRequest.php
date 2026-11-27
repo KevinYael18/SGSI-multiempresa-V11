@@ -17,7 +17,7 @@ class InstalacionSoftwareRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'software_id' => [$this->isMethod('post') ? 'required' : 'sometimes', 'integer', 'exists:software_catalogo,id'],
+            'software_id' => [$this->isMethod('post') ? 'required' : 'sometimes', 'integer', new \App\Rules\ExisteEnOrganizacion('software_catalogo')],
             'version' => ['sometimes', 'nullable', 'string', 'max:60'],
             'fecha_instalacion' => ['sometimes', 'nullable', 'date', 'before_or_equal:today'],
             'estado_licencia' => ['sometimes', 'in:' . C::claves(C::ESTADOS_LICENCIA)],

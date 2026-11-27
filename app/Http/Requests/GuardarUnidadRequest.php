@@ -32,11 +32,11 @@ class GuardarUnidadRequest extends FormRequest
         $requerido = $unidad ? 'sometimes' : 'required';
 
         return [
-            'clave' => [$requerido, 'string', 'max:20', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/', Rule::unique('departamentos', 'clave')->ignore($unidad?->id)],
+            'clave' => [$requerido, 'string', 'max:20', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/', Rule::unique('departamentos', 'clave')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())->ignore($unidad?->id)],
             'nombre' => [$requerido, 'string', 'max:120'],
             'tipo_unidad' => ['sometimes', 'nullable', Rule::in(array_keys(OrganizacionService::TIPOS_UNIDAD))],
             'descripcion' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'parent_id' => ['sometimes', 'nullable', 'integer', 'exists:departamentos,id'],
+            'parent_id' => ['sometimes', 'nullable', 'integer', new \App\Rules\ExisteEnOrganizacion('departamentos')],
             'activo' => ['sometimes', 'boolean'],
             'orden' => ['sometimes', 'integer', 'between:0,9999'],
         ];

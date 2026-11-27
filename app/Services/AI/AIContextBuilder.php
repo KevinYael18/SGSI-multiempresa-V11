@@ -204,7 +204,7 @@ final class AIContextBuilder
 
     public function cumplimiento(string $mensaje = ''): string
     {
-        $porEstado = ControlIso::query()->selectRaw('estado_implementacion, COUNT(*) as n')->groupBy('estado_implementacion')->pluck('n', 'estado_implementacion')->all();
+        $porEstado = array_filter(ControlIso::conteoPorEstado());
         $texto = '[Cumplimiento ISO/IEC 27001:2022 Anexo A] Controles por estado de implementación: ' . $this->par($porEstado) . '.';
 
         // Si la pregunta cita controles concretos (A.8.13…), se agregan con su nombre oficial del catálogo.

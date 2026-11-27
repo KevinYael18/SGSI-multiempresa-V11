@@ -39,7 +39,8 @@ it('withoutGlobalScope solo se usa en App\Plataforma y en el comando de integrid
 });
 
 it('el modo plataforma (comoPlataforma) solo se usa en plataforma, consola, jobs de plataforma y el propio contexto', function () {
-    $permitidos = ['app/Plataforma/', 'app/Console/', 'app/Support/ContextoOrganizacion.php', 'app/Http/Controllers/Api/V1/Plataforma/', 'app/Services/Plataforma/'];
+    // ParametrosSistema: el máximo (más estricto) de un parámetro de seguridad sin organización activa.
+    $permitidos = ['app/Plataforma/', 'app/Console/', 'app/Support/ContextoOrganizacion.php', 'app/Support/ParametrosSistema.php', 'app/Http/Controllers/Api/V1/Plataforma/', 'app/Services/Plataforma/'];
     $infractores = collect(mtArchivosApp())
         ->filter(fn ($codigo, $ruta) => str_contains($codigo, '->comoPlataforma(') && !mtPermitido($ruta, $permitidos))
         ->keys()->all();
@@ -47,10 +48,10 @@ it('el modo plataforma (comoPlataforma) solo se usa en plataforma, consola, jobs
 });
 
 /** Deuda conocida al cerrar la F3: se elimina al aislar el módulo en la F5. La lista solo puede DISMINUIR. */
-const MT_DEUDA_DB_TABLE = ['app/Http/Controllers/Api/V1/UnidadOrganizacionalController.php:laboratorios'];
+const MT_DEUDA_DB_TABLE = []; // F5: deuda saldada (UnidadOrganizacionalController usa el modelo aislado)
 
 it('DB::table() sobre tablas organizacionales solo en las piezas de aislamiento (más la deuda conocida de la F5)', function () {
-    $permitidos = ['app/Rules/', 'app/Support/Aislamiento/', 'app/Console/Commands/VerificarAislamientoCommand.php', 'app/Plataforma/'];
+    $permitidos = ['app/Rules/', 'app/Support/Aislamiento/', 'app/Models/Scopes/', 'app/Console/Commands/VerificarAislamientoCommand.php', 'app/Plataforma/'];
     $actual = [];
     foreach (mtArchivosApp() as $ruta => $codigo) {
         if (mtPermitido($ruta, $permitidos)) {

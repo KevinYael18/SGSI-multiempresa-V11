@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\NivelRiesgo;
 use App\Enums\TipoTratamientoRiesgo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Riesgo extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, PerteneceAOrganizacion;
 
     protected $table = 'riesgos';
 
@@ -54,7 +55,7 @@ class Riesgo extends Model
 
     public function controlesIso(): BelongsToMany
     {
-        return $this->belongsToMany(ControlIso::class, 'riesgo_control', 'riesgo_id', 'control_id');
+        return $this->belongsToMany(ControlIso::class, 'riesgo_control', 'riesgo_id', 'control_id')->withPivotValue('organizacion_id', $this->organizacionDePivote());
     }
 
     public function comentarios(): MorphMany

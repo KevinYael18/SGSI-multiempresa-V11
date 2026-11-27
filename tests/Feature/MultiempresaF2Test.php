@@ -151,6 +151,7 @@ it('ROL-04: un administrador de organización no obtiene capacidades de platafor
 });
 
 it('sin organización activa no hay permisos (fail-closed)', function () {
+    app(ContextoOrganizacion::class)->limpiar(); // F5: sin el contexto por defecto del código de prueba
     expect(app(ContextoOrganizacion::class)->tieneContexto())->toBeFalse()
         ->and($this->ana->fresh()->tienePermiso('usuarios.ver'))->toBeFalse()
         ->and($this->ana->fresh()->esAdministradorDeOrganizacion())->toBeFalse();
@@ -288,8 +289,9 @@ it('SUSM-01: carla suspende a beto en B; beto sigue operando en A y su cuenta gl
     mt2En($this->beto, $this->orgB)->getJson('/api/v1/organizacion/contexto')->assertForbidden();
     mt2En($this->beto, $this->orgA)->getJson('/api/v1/organizacion/contexto')->assertOk();
     expect($this->beto->fresh()->estado->value)->toBe('activo')
-        ->and(ActivityLog::query()->where('entidad_id', $this->beto->id)->where('cambios->evento', 'membresia_suspendida')
-            ->where('cambios->organizacion_id', $this->orgB->id)->exists())->toBeTrue();
+        // F5: el evento es de la organización B; se comprueba con vista de plataforma.
+        ->and(app(ContextoOrganizacion::class)->comoPlataforma(fn () => ActivityLog::query()->where('entidad_id', $this->beto->id)->where('cambios->evento', 'membresia_suspendida')
+            ->where('cambios->organizacion_id', $this->orgB->id)->where('organizacion_id', $this->orgB->id)->exists()))->toBeTrue();
 });
 
 it('SUSM-02: el administrador de B no puede suspender a alguien en A ni suspender cuentas globales', function () {

@@ -51,7 +51,7 @@ class ClausulasControlesIsoSeeder extends Seeder
     {
         ControlIso::query()->firstOrCreate(
             ['codigo' => $codigo],
-            ['nombre' => $nombre, 'categoria' => $categoria, 'estado_implementacion' => 'no_implementado']
+            ['nombre' => $nombre, 'categoria' => $categoria]
         );
     }
 

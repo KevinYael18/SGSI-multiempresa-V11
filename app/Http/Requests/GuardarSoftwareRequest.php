@@ -22,7 +22,7 @@ class GuardarSoftwareRequest extends FormRequest
 
         return [
             'nombre' => [$req, 'string', 'max:150',
-                Rule::unique('software_catalogo', 'nombre')->where('fabricante', $this->input('fabricante', $actual?->fabricante))->ignore($actual?->id)],
+                Rule::unique('software_catalogo', 'nombre')->where('organizacion_id', app(\App\Support\ContextoOrganizacion::class)->id())->where('fabricante', $this->input('fabricante', $actual?->fabricante))->ignore($actual?->id)],
             'fabricante' => ['sometimes', 'nullable', 'string', 'max:120'],
             'categoria' => [$req, 'in:' . C::claves(C::CATEGORIAS_SOFTWARE)],
             'tipo_licencia' => ['sometimes', 'in:' . C::claves(C::TIPOS_LICENCIA)],

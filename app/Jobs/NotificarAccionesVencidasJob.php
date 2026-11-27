@@ -25,6 +25,21 @@ class NotificarAccionesVencidasJob implements ShouldQueue
 
     public function handle(AccionCorrectivaRepositoryInterface $acciones, \App\Services\Organizacion\ModuloService $modulos): void
     {
+        $ctx = app(\App\Support\ContextoOrganizacion::class);
+        if ($ctx->tieneContexto()) {
+            $this->procesar($acciones, $modulos);
+
+            return;
+        }
+        // Multiempresa F5: el Scheduler no tiene organización; se procesa CADA
+        // organización operable dentro de su propio contexto (nunca «todas» juntas).
+        \App\Models\Organizacion::query()->orderBy('id')->get()
+            ->filter(fn (\App\Models\Organizacion $o) => $o->esOperable())
+            ->each(fn (\App\Models\Organizacion $o) => $ctx->ejecutarEn($o, fn () => $this->procesar($acciones, $modulos)));
+    }
+
+    private function procesar(AccionCorrectivaRepositoryInterface $acciones, \App\Services\Organizacion\ModuloService $modulos): void
+    {
         // Con el módulo de auditorías desactivado no se marcan ni se notifican vencimientos
         // (los datos se conservan y se procesarán al reactivarlo).
         if (! $modulos->estaActivo('auditorias')) {

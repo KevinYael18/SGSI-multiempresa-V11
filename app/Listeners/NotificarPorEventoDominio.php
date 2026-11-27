@@ -16,6 +16,16 @@ class NotificarPorEventoDominio implements ShouldQueue
 {
     public function handle(GeneraNotificacion $evento): void
     {
-        Notification::send($evento->destinatarios(), $evento->notificacion());
+        // Multiempresa F5: solo MIEMBROS activos de la organización del evento (la
+        // del payload del job). Sin organización no se notifica a nadie (fail-closed).
+        $organizacionId = app(\App\Support\ContextoOrganizacion::class)->id();
+        if ($organizacionId === null) {
+            return;
+        }
+        $destinatarios = collect($evento->destinatarios())
+            ->filter(fn ($u) => $u instanceof \App\Models\Usuario && $u->membresiaEn($organizacionId)?->estaActiva() === true);
+        if ($destinatarios->isNotEmpty()) {
+            Notification::send($destinatarios, $evento->notificacion());
+        }
     }
 }

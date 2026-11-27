@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Models\Concerns\TieneUuidPublico;
 use App\Support\InventarioCatalogos;
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Computadora extends Model
 {
-    use SoftDeletes, TieneUuidPublico;
+    use SoftDeletes, TieneUuidPublico, PerteneceAOrganizacion;
 
     protected $table = 'computadoras';
 
@@ -62,7 +63,7 @@ class Computadora extends Model
     /** Todas las instalaciones registradas del equipo, incluidas las desinstaladas. */
     public function softwareRegistrado(): BelongsToMany
     {
-        return $this->belongsToMany(Software::class, 'computadora_software', 'computadora_id', 'software_id')
+        return $this->belongsToMany(Software::class, 'computadora_software', 'computadora_id', 'software_id')->withPivotValue('organizacion_id', $this->organizacionDePivote())
             ->using(InstalacionSoftware::class)
             ->withPivot(['id', 'estado_instalacion', 'version', 'fecha_instalacion', 'estado_licencia', 'requiere_actualizacion', 'observaciones'])
             ->withTimestamps();

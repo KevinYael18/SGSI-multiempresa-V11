@@ -16,7 +16,7 @@ class MatrizRiesgoRepository implements MatrizRiesgoRepositoryInterface
         // La matriz cambia poco (la edita el Responsable SGSI) -> cache corto,
         // invalidado explícitamente cuando se actualiza la matriz.
         $nivel = Cache::remember(
-            "matriz_riesgo:{$probabilidad}:{$impacto}",
+            \App\Support\CacheOrganizacion::clave('matriz-riesgo', "{$probabilidad}:{$impacto}"), // por organización (F5)
             now()->addHours(6),
             fn () => MatrizRiesgo::query()
                 ->where('probabilidad', $probabilidad)

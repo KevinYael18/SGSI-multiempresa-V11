@@ -54,6 +54,7 @@ beforeEach(function () {
         ['organizacion_id' => $this->orgB->id, 'clave' => 'riesgos', 'activo' => false, 'created_at' => now(), 'updated_at' => now()],
     ]);
     $this->ctx = app(ContextoOrganizacion::class);
+    $this->ctx->limpiar(); // estas pruebas parten SIN contexto (fail-closed)
 });
 
 afterEach(fn () => app(ContextoOrganizacion::class)->limpiar());

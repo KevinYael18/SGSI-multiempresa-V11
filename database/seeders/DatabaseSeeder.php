@@ -10,15 +10,15 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call([
-            RolesPermisosSeeder::class,
+        $this->call([RolesPermisosSeeder::class, ClausulasControlesIsoSeeder::class, AmenazasVulnerabilidadesSeeder::class, FeatureFlagsSeeder::class]);
+
+        // Datos de dominio: dentro de la organización principal (multiempresa F5, fail-closed).
+        $principal = \App\Models\Organizacion::query()->where('slug', 'principal')->firstOrFail();
+        app(\App\Support\ContextoOrganizacion::class)->ejecutarEn($principal, fn () => $this->call([
             DepartamentosUbicacionesSeeder::class,
-            ClausulasControlesIsoSeeder::class,
             MatrizRiesgoSeeder::class,
-            AmenazasVulnerabilidadesSeeder::class,
             UsuariosDemoSeeder::class,
-            FeatureFlagsSeeder::class,
             ConfiguracionSistemaSeeder::class,
-        ]);
+        ]));
     }
 }

@@ -8,6 +8,7 @@ use App\Enums\TipoActivo;
 use App\Models\Concerns\TieneUuidPublico;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\PerteneceAOrganizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Activo extends Model
 {
-    use HasFactory, SoftDeletes, TieneUuidPublico;
+    use HasFactory, SoftDeletes, TieneUuidPublico, PerteneceAOrganizacion;
 
     protected $table = 'activos';
 
@@ -74,7 +75,7 @@ class Activo extends Model
 
     public function controlesIso(): BelongsToMany
     {
-        return $this->belongsToMany(ControlIso::class, 'activo_control', 'activo_id', 'control_id');
+        return $this->belongsToMany(ControlIso::class, 'activo_control', 'activo_id', 'control_id')->withPivotValue('organizacion_id', $this->organizacionDePivote());
     }
 
     /** Ficha técnica si el activo es una computadora del inventario tecnológico. */
