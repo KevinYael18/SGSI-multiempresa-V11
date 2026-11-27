@@ -169,8 +169,11 @@ router.beforeEach(async (to) => {
     if (auth.esOperador && organizacion.sinOrganizaciones) {
         return { name: 'plataforma' };
     }
-    if (auth.dosFactoresRequerido && to.name !== 'perfil') {
-        return { name: 'perfil', hash: '#dos-factores' };
+    // Con la 2FA pendiente, «Mi perfil» es la ÚNICA pantalla y nada más redirige
+    // (antes el asistente inicial de una organización nueva devolvía a «Mi perfil»
+    // al asistente y viceversa: bucle de redirecciones → pantalla en blanco).
+    if (auth.dosFactoresRequerido) {
+        return to.name === 'perfil' ? true : { name: 'perfil', hash: '#dos-factores' };
     }
     if (organizacion.necesitaSelector) {
         if (to.name === 'seleccionar-organizacion') return true;

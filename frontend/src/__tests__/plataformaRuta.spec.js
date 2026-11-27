@@ -8,6 +8,7 @@ vi.mock('../api/auth', () => ({ default: { login: vi.fn(), verificarDosFactores:
 vi.mock('../api/plataforma', () => ({ default: { organizaciones: vi.fn(), bitacora: vi.fn() } }));
 
 import router from '../router';
+import organizacionApi from '../api/organizacion';
 import { useAuthStore } from '../stores/auth';
 import { useOrganizacionStore } from '../stores/organizacion';
 
@@ -40,5 +41,24 @@ describe('ruta del panel de plataforma', () => {
         sesion({ operador: false, organizaciones: [A] });
         await router.push('/plataforma');
         expect(router.currentRoute.value.name).not.toBe('plataforma');
+    });
+});
+
+describe('administrador de una organización NUEVA sin 2FA', () => {
+    beforeEach(async () => {
+        setActivePinia(createPinia());
+        await router.replace('/login').catch(() => {});
+    });
+
+    it('va a «Mi perfil» para activar la 2FA sin bucle con el asistente inicial', async () => {
+        const auth = useAuthStore();
+        auth.usuario = { nombre: 'Admin nuevo', rol_clave: 'administrador_organizacion', dos_factores_requerido: true };
+        auth.listo = true;
+        const org = useOrganizacionStore();
+        org.aplicarSesion({ organizacion_activa: A, organizaciones: [A], requiere_seleccion_organizacion: false, sin_organizaciones: false });
+        organizacionApi.contexto.mockResolvedValue({ data: { data: { modulos_activos: null, asistente: { pendiente: true, puede_configurar: true }, marca: null } } });
+
+        await router.push('/');
+        expect(router.currentRoute.value.name).toBe('perfil');
     });
 });
