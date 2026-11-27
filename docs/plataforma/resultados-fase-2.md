@@ -193,3 +193,18 @@ La F2 está **implementada y verificada en local**. La autorización ya depende 
    - prueba manual en web y PWA, con **aviso previo a los administradores** sobre la 2FA;
    - creación de 2 operadores.
 3. Solo después, autorizar la F3, que construye la infraestructura de aislamiento inactiva.
+
+## 16. Despliegue en el entorno activo (2026-11-27)
+
+Autorizado por el usuario («te autorizo lo de el f2…»; alcance «Todo, desplegando cada fase»). El usuario avisa a los administradores sobre la 2FA.
+
+| Paso | Resultado |
+|------|-----------|
+| Respaldo verificado (restauración aislada de la BD, `storage`, `logs` y repositorio) | `~/Respaldos/SGSI-UPTex/f2-despliegue-20261127T165446Z`: BD, archivos y git OK |
+| Imagen anterior conservada | `sgsi-uptex-app:pre-f2-20261127` |
+| Migraciones | solo las 5 de la F2 (comprobado: archivos de la imagen = repositorio; pendientes = esperadas) |
+| Contenedor | solo se recreó `sgsi-uptex-app`; proxy, MySQL y Mailpit sin reinicio |
+| Verificación | 6 roles de la organización 1 con su `clave_sistema`; `role_permission` 80 filas; espejo `rol_id` sin desincronizar; FK compuesta presente |
+| Sondeo (9 cuentas × 12 rutas) | u115 y u121 (administradores sin 2FA) en enrolamiento; u124 (ya tenía 2FA) con acceso completo; el resto, sin cambios; u122 sigue suspendida |
+
+Pendiente: crear los 2 operadores con `sgsi:crear-operador` (cuentas con 2FA).
