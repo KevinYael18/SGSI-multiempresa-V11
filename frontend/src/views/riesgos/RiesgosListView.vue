@@ -154,6 +154,7 @@
 </template>
 
 <script setup>
+import { useActualizacionAutomatica } from '../../composables/useActualizacionAutomatica';
 import { ref, reactive, computed, onMounted, watch } from 'vue';
 import riesgosApi from '../../api/riesgos';
 import catalogosApi from '../../api/catalogos';
@@ -396,6 +397,9 @@ async function cargarPaneles() {
         // Paneles secundarios: si fallan, no bloquean el listado principal.
     }
 }
+
+// Matriz y gráficas al instante tras registrar, editar o eliminar (y al volver a la ventana).
+useActualizacionAutomatica(() => Promise.all([cargar(), cargarPaneles()]));
 
 onMounted(() => {
     cargar();

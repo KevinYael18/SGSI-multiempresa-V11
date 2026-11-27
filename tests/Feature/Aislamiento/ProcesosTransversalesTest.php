@@ -263,3 +263,12 @@ it('PRX-04: X-Forwarded-Proto solo se respeta desde un proxy de confianza', func
     };
     expect($comprobar('172.19.0.5'))->toBeTrue()->and($comprobar('198.51.100.7'))->toBeFalse();
 });
+
+it('el dashboard refleja AL MOMENTO un riesgo o incidente nuevo (la caché se invalida con el cambio)', function () {
+    mt7En($this->ana, $this->orgA)->getJson('/api/v1/dashboard')->assertOk(); // llena la caché
+    $antes = app(DashboardService::class)->kpisGenerales()['incidentes_abiertos'] ?? 0;
+    $activo = Activo::factory()->create();
+    mt7En($this->ana, $this->orgA)->postJson('/api/v1/incidentes', ['titulo' => 'Caída de correo', 'descripcion' => 'El servidor de correo no responde.',
+        'activo_id' => $activo->id, 'severidad' => 'alta', 'fecha_deteccion' => now()->subHour()->toIso8601String()])->assertCreated();
+    expect(app(DashboardService::class)->kpisGenerales()['incidentes_abiertos'] ?? 0)->toBe($antes + 1);
+});

@@ -69,8 +69,20 @@ const MENSAJES_POR_ESTADO = {
     500: 'Ocurrió un error inesperado en el servidor.',
 };
 
+// Escrituras que NO cambian datos de la organización (sesión, perfil, avisos, IA…).
+const SIN_AVISO_DE_CAMBIO = /\/v1\/(login|logout|olvide-password|restablecer-password|perfil|notificaciones|ia\/chat|ia\/analizar|contexto\/organizacion|push|recuperacion-2fa|invitaciones)/;
+
 http.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        // Una escritura correcta avisa a las vistas con paneles agregados (matriz,
+        // gráficas, KPI) para que se actualicen sin recargar la página.
+        const metodo = (response.config?.method || 'get').toLowerCase();
+        if (['post', 'put', 'patch', 'delete'].includes(metodo) && !SIN_AVISO_DE_CAMBIO.test(response.config?.url || '')
+            && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('sgsi:datos-cambiados', { detail: { url: response.config.url, metodo } }));
+        }
+        return response;
+    },
     (error) => {
         const backend = error.response?.data?.error;
         const status = error.response?.status ?? 0;

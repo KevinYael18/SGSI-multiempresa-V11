@@ -51,6 +51,17 @@ class ActivityLog extends Model
 
         // Multiempresa F7 (P-4, diseño §25.1): la IP va en una tabla APARTE y purgable.
         // Solo en peticiones HTTP (web/api); en job, consola y scheduler queda sin IP.
+        // Cualquier cambio registrado de una organización invalida AL MOMENTO sus
+        // indicadores del dashboard (antes solo algunos eventos lo hacían y el resto
+        // esperaba hasta 10 min). Accesos y consultas no cuentan como cambios.
+        static::created(function (ActivityLog $registro) {
+            $evento = is_array($registro->cambios) ? ($registro->cambios['evento'] ?? null) : null;
+            if ($registro->organizacion_id !== null && $registro->ambito !== 'soporte'
+                && !in_array($evento, ['login_exitoso', 'login_fallido', '2fa_fallido', 'login_fuera_de_portal', 'integridad_verificada'], true)) {
+                \App\Support\CacheOrganizacion::invalidar('dashboard-kpis', (int) $registro->organizacion_id);
+            }
+        });
+
         static::created(function (ActivityLog $registro) {
             $peticion = self::peticionHttp();
             if ($peticion !== null && in_array($registro->origen, ['web', 'api'], true) && ($ip = $peticion->ip()) !== null) {

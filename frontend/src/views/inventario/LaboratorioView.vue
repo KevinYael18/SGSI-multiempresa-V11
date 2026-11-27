@@ -73,6 +73,7 @@
 </template>
 
 <script setup>
+import { useActualizacionAutomatica } from '../../composables/useActualizacionAutomatica';
 import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import inventarioApi from '../../api/inventario';
@@ -181,6 +182,7 @@ async function eliminar() {
 }
 
 onMounted(cargar);
+useActualizacionAutomatica(cargar); // datos agregados al instante
 watch(() => props.id, () => { cargando.value = true; cargar(); });
 </script>
 

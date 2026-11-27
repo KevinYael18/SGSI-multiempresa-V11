@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import { useActualizacionAutomatica } from '../../composables/useActualizacionAutomatica';
 import { ref, onMounted } from 'vue';
 import indicadoresApi from '../../api/indicadores';
 import reportesApi from '../../api/reportes';
@@ -44,7 +45,7 @@ const toast = useToastStore();
 const cargando = ref(true);
 const datos = ref({});
 
-onMounted(async () => {
+async function cargarIndicadores() {
     try {
         const { data } = await indicadoresApi.resumen();
         datos.value = data.data;
@@ -53,7 +54,10 @@ onMounted(async () => {
     } finally {
         cargando.value = false;
     }
-});
+}
+
+onMounted(cargarIndicadores);
+useActualizacionAutomatica(cargarIndicadores);
 </script>
 
 <style scoped>

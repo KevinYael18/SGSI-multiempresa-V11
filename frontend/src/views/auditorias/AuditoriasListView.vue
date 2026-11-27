@@ -32,6 +32,7 @@
 </template>
 
 <script setup>
+import { useActualizacionAutomatica } from '../../composables/useActualizacionAutomatica';
 import { ref, reactive, onMounted } from 'vue';
 import auditoriasApi from '../../api/auditorias';
 import catalogosApi from '../../api/catalogos';
@@ -122,6 +123,7 @@ onMounted(() => {
     cargar();
     cargarGrafica();
 });
+useActualizacionAutomatica(() => Promise.all([cargar(), cargarGrafica()]));
 </script>
 
 <style scoped>

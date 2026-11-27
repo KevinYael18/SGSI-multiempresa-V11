@@ -119,6 +119,7 @@
 </template>
 
 <script setup>
+import { useActualizacionAutomatica } from '../../composables/useActualizacionAutomatica';
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import inventarioApi from '../../api/inventario';
@@ -280,6 +281,7 @@ async function guardarLaboratorio() {
 }
 
 onMounted(cargarTodo);
+useActualizacionAutomatica(cargarTodo); // indicadores al instante
 </script>
 
 <style scoped>

@@ -30,6 +30,7 @@
 </template>
 
 <script setup>
+import { useActualizacionAutomatica } from '../../composables/useActualizacionAutomatica';
 import { ref, reactive, onMounted } from 'vue';
 import cumplimientoApi from '../../api/cumplimiento';
 import { useToastStore } from '../../stores/toast';
@@ -95,6 +96,7 @@ async function actualizar(fila, nuevoEstado) {
 }
 
 onMounted(cargar);
+useActualizacionAutomatica(cargar); // datos agregados al instante
 </script>
 
 <style scoped>

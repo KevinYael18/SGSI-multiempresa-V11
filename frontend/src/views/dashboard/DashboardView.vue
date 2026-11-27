@@ -128,6 +128,7 @@
 </template>
 
 <script setup>
+import { useActualizacionAutomatica } from '../../composables/useActualizacionAutomatica';
 import { ref, onMounted, computed } from 'vue';
 import { useOrganizacionStore } from '../../stores/organizacion';
 import { useRouter } from 'vue-router';
@@ -211,7 +212,7 @@ const fechaHoy = computed(() => {
 // Widgets según los módulos activos de la organización (el backend ya filtra los indicadores).
 const organizacion = useOrganizacionStore();
 
-onMounted(async () => {
+async function cargarDashboard() {
     try {
         const [{ data: kpiRes }, { data: matrizRes }, { data: graficasRes }] = await Promise.all([
             dashboardApi.kpis(),
@@ -227,7 +228,11 @@ onMounted(async () => {
     } finally {
         cargando.value = false;
     }
-});
+}
+
+onMounted(cargarDashboard);
+// Sin recargar la página: tras cualquier cambio y al volver a la ventana.
+useActualizacionAutomatica(cargarDashboard);
 </script>
 
 <style scoped>
