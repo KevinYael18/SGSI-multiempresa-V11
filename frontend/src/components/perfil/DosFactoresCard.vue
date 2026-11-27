@@ -1,5 +1,5 @@
 <template>
-  <AppCard titulo="Verificación en dos pasos" subtitulo="Un código de tu celular además de la contraseña" icono="escudo" class="aparecer dos-factores">
+  <AppCard id="dos-factores" titulo="Verificación en dos pasos" subtitulo="Un código de tu celular además de la contraseña" icono="escudo" class="aparecer dos-factores">
     <!-- Estado actual -->
     <p class="dos-factores__estado" :class="activo ? 'dos-factores__estado--ok' : 'dos-factores__estado--off'">
       <AppIcon :name="activo ? 'check' : 'alerta'" :size="16" />

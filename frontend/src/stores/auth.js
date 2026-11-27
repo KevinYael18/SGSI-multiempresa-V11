@@ -16,7 +16,11 @@ export const useAuthStore = defineStore('auth', {
         // Permisos finos viven en el backend (Policies); en el frontend solo
         // se usa el rol para decidir qué MOSTRAR, nunca para autorizar de
         // verdad — cada acción vuelve a validarse en el servidor.
-        esAdministrador: (state) => state.usuario?.rol === 'Administrador',
+        // Multiempresa F2: administrador DE LA ORGANIZACIÓN ACTIVA, por clave de sistema
+        // (nunca por el nombre visible del rol). Solo para mostrar/ocultar UI.
+        esAdministrador: (state) => state.usuario?.rol_clave === 'administrador_organizacion',
+        /** P-7: su rol exige 2FA y aún no la tiene → solo puede enrolarse. */
+        dosFactoresRequerido: (state) => Boolean(state.usuario?.dos_factores_requerido),
     },
     actions: {
         /**

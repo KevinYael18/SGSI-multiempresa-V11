@@ -22,10 +22,21 @@ describe('store de auth', () => {
         expect(store.esAdministrador).toBe(false);
     });
 
-    it('esAdministrador solo es true para el rol exacto Administrador', () => {
+    it('esAdministrador depende de la clave de sistema del rol activo, no del nombre visible (F2)', () => {
         const store = useAuthStore();
-        store.usuario = { nombre: 'Root', rol: 'Administrador' };
+        store.usuario = { nombre: 'Root', rol: 'Administrador', rol_clave: 'administrador_organizacion' };
         expect(store.esAdministrador).toBe(true);
+        // Un rol personalizado llamado igual no da privilegios en la interfaz.
+        store.usuario = { nombre: 'Falso', rol: 'Administrador', rol_clave: null };
+        expect(store.esAdministrador).toBe(false);
+    });
+
+    it('dosFactoresRequerido refleja el enrolamiento obligatorio (P-7)', () => {
+        const store = useAuthStore();
+        store.usuario = { nombre: 'Eva', rol_clave: 'administrador_organizacion', dos_factores_requerido: true };
+        expect(store.dosFactoresRequerido).toBe(true);
+        store.usuario = { nombre: 'Ana', rol_clave: 'administrador_organizacion', dos_factores_requerido: false };
+        expect(store.dosFactoresRequerido).toBe(false);
     });
 
     it('cerrarSesion limpia el usuario incluso si la petición al backend falla', async () => {

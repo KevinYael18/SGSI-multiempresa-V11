@@ -9,4 +9,12 @@ export default {
     olvidePassword: (email) => http.post('/v1/olvide-password', { email }),
     restablecerPassword: (payload) => http.post('/v1/restablecer-password', payload),
     validarTokenRecuperacion: (payload) => http.post('/v1/restablecer-password/validar', payload),
+    // Multiempresa F2 (ADR-21): recuperación ASISTIDA de la 2FA (sin sesión).
+    solicitarRecuperacion2fa: (email, password) => http.post('/v1/recuperacion-2fa', { email, password }),
+    confirmarRecuperacion2fa: (token) => http.post('/v1/recuperacion-2fa/confirmar', { token }),
+    cancelarRecuperacion2fa: (token) => http.post('/v1/recuperacion-2fa/cancelar', { token }),
+    // Multiempresa F2 (MT-05): invitaciones (el token viaja en el cuerpo, nunca en la URL de la API).
+    consultarInvitacion: (token) => http.post('/v1/invitaciones/consultar', { token }),
+    aceptarInvitacion: (token) => http.post('/v1/invitaciones/aceptar', { token }),
+    registrarPorInvitacion: (token, nombre, password) => http.post('/v1/invitaciones/registrar', { token, nombre, password }),
 };

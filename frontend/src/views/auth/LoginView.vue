@@ -82,6 +82,8 @@
             {{ usarRecuperacion ? 'Usar el código de la app' : '¿No tienes tu celular? Usa un código de recuperación' }}
           </button>
           <button type="button" class="login__enlace" @click="volverACredenciales">Volver</button>
+          <!-- F2 (ADR-21): sin app ni códigos → recuperación asistida (nunca un restablecimiento inmediato). -->
+          <RouterLink :to="{ name: 'recuperar-2fa' }" class="login__enlace">¿Perdiste también tus códigos?</RouterLink>
         </div>
 
         <p class="login__pie">

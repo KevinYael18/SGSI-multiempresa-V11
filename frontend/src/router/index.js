@@ -96,6 +96,11 @@ const routes = [
             },
         ],
     },
+    // Multiempresa F2: páginas públicas de recuperación asistida de la 2FA e invitación.
+    { path: '/recuperar-2fa', name: 'recuperar-2fa', component: () => import('../views/auth/RecuperarDosFactoresView.vue'), meta: { publico: true } },
+    { path: '/recuperar-2fa/confirmar', name: 'recuperar-2fa-confirmar', component: () => import('../views/auth/RecuperarDosFactoresView.vue'), meta: { publico: true, sinRedireccion: true } },
+    { path: '/recuperar-2fa/cancelar', name: 'recuperar-2fa-cancelar', component: () => import('../views/auth/RecuperarDosFactoresView.vue'), meta: { publico: true, sinRedireccion: true } },
+    { path: '/invitacion', name: 'invitacion', component: () => import('../views/auth/InvitacionView.vue'), meta: { publico: true, sinRedireccion: true } },
     // Multiempresa F1: elegir la organización activa (o aviso «sin organizaciones»).
     // Requiere sesión, pero no una organización ya elegida.
     {
@@ -149,6 +154,10 @@ router.beforeEach(async (to) => {
     // Multiempresa F1: sin organización elegida (varias) o sin ninguna disponible,
     // la única pantalla útil es el selector; el backend respondería 403 al resto.
     const organizacion = useOrganizacionStore();
+    // Multiempresa F2 (P-7): su rol exige 2FA y no la tiene → solo «Mi perfil» (enrolamiento).
+    if (auth.dosFactoresRequerido && to.name !== 'perfil') {
+        return { name: 'perfil', hash: '#dos-factores' };
+    }
     if (organizacion.necesitaSelector) {
         if (to.name === 'seleccionar-organizacion') return true;
         return { name: 'seleccionar-organizacion', query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : {} };

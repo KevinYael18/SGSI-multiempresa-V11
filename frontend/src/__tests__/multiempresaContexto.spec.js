@@ -103,6 +103,14 @@ describe('contexto organizacional en la SPA', () => {
         },
     );
 
+    it('un error DOS_FACTORES_REQUERIDO avisa a la SPA para llevar al enrolamiento (F2, P-7)', async () => {
+        const recibido = vi.fn();
+        window.addEventListener('sgsi:dos-factores-requerido', recibido);
+        await interceptorError()({ response: { status: 403, data: { error: { code: 'DOS_FACTORES_REQUERIDO', message: 'Activa la 2FA' } } } }).catch(() => {});
+        window.removeEventListener('sgsi:dos-factores-requerido', recibido);
+        expect(recibido).toHaveBeenCalledTimes(1);
+    });
+
     it('el login y /me trasladan el contexto organizacional al store', async () => {
         authApi.login.mockResolvedValue({ data: { data: { nombre: 'Beto', rol: 'Auditor', organizacion_activa: null, organizaciones: [A, B], requiere_seleccion_organizacion: true } } });
         authApi.me.mockResolvedValue({ data: { data: { nombre: 'Beto', rol: 'Auditor', organizacion_activa: B, organizaciones: [A, B] } } });

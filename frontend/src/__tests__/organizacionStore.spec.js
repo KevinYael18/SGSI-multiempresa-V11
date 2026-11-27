@@ -103,7 +103,8 @@ describe('navegación según módulos activos', () => {
 
     it('el administrador ve la configuración de la organización', () => {
         const auth = useAuthStore();
-        auth.usuario = { nombre: 'Root', rol: 'Administrador', permisos: ['dashboard.ver'] };
+        // F2: el backend envía la clave de sistema del rol de la membresía activa.
+        auth.usuario = { nombre: 'Root', rol: 'Administrador', rol_clave: 'administrador_organizacion', permisos: ['dashboard.ver'] };
         expect(useNavegacion().items.value.map((i) => i.to)).toContain('organizacion');
     });
 });

@@ -95,6 +95,10 @@ http.interceptors.response.use(
             && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('sgsi:contexto-organizacion', { detail: normalizado.code }));
         }
+        // F2 (P-7): la membresía activa exige 2FA y la persona no la tiene → enrolamiento.
+        if (normalizado.code === 'DOS_FACTORES_REQUERIDO' && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('sgsi:dos-factores-requerido', { detail: normalizado.message }));
+        }
         if (normalizado.code === 'CUENTA_SUSPENDIDA' && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('sgsi:cuenta-suspendida', { detail: normalizado.message }));
         }

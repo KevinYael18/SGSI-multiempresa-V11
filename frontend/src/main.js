@@ -40,6 +40,16 @@ window.addEventListener('sgsi:contexto-organizacion', async (evento) => {
     if (router.currentRoute.value.name !== 'seleccionar-organizacion') router.replace({ name: 'seleccionar-organizacion' });
 });
 
+// Multiempresa F2 (P-7): el rol exige 2FA → se lleva a «Mi perfil» para activarla.
+let ultimoAvisoDosFactores = 0;
+window.addEventListener('sgsi:dos-factores-requerido', async () => {
+    // Varias peticiones del menú pueden responder 403 a la vez: se atiende una cada 5 s.
+    if (Date.now() - ultimoAvisoDosFactores < 5000) return;
+    ultimoAvisoDosFactores = Date.now();
+    await useAuthStore().resolverSesion();
+    if (router.currentRoute.value.name !== 'perfil') router.replace({ name: 'perfil', hash: '#dos-factores' });
+});
+
 // Identidad de la organización (nombre, logo, tema) antes de montar: no bloquea;
 // si falla, se ve la identidad inicial de tokens.css.
 useOrganizacionStore().cargarPublica();

@@ -2,13 +2,28 @@
   <div>
     <div class="encabezado">
       <h1>Usuarios</h1>
-      <AppButton icono="mas" @click="abrirModalCreacion">Nuevo usuario</AppButton>
+      <div class="encabezado__acciones">
+        <AppButton variante="secundaria" icono="correo" @click="abrirInvitacion">Invitar persona</AppButton>
+        <AppButton icono="mas" @click="abrirModalCreacion">Nuevo usuario</AppButton>
+      </div>
     </div>
+
+    <!-- Multiempresa F2 (ADR-21): validaciones de identidad pendientes para recuperar la 2FA. -->
+    <section v-if="recuperaciones.length" class="recuperaciones" aria-label="Solicitudes de recuperación de la verificación en dos pasos">
+      <h2>Validar identidad para recuperar la verificación en dos pasos</h2>
+      <p class="form__nota">Confirma por un medio confiable que la persona realmente perdió su app. Tu validación no desactiva nada: tras 24 horas un operador de la plataforma completa la recuperación.</p>
+      <ul class="recuperaciones__lista">
+        <li v-for="r in recuperaciones" :key="r.uuid">
+          <span><strong>{{ r.usuario.nombre }}</strong> · {{ r.usuario.email }}</span>
+          <AppButton tamano="sm" variante="secundaria" icono="escudo" :cargando="atestiguando === r.uuid" @click="atestiguar(r)">Validar identidad</AppButton>
+        </li>
+      </ul>
+    </section>
 
     <AppTable :columnas="columnas" :filas="usuarios" :cargando="cargando" :paginacion="meta" @cambiar-pagina="cambiarPagina">
       <template #col-estado="{ fila }">
         <div class="estado-cuenta">
-          <AppBadge :tono="fila.estado === 'activo' ? 'exito' : 'riesgo'">{{ fila.estado === 'activo' ? 'Activo' : 'Suspendido' }}</AppBadge>
+          <AppBadge :tono="estadoDe(fila).tono">{{ estadoDe(fila).texto }}</AppBadge>
           <span v-if="fila.suspension" class="estado-cuenta__detalle" :title="fila.suspension.motivo || ''">
             <template v-if="fila.suspension.desde">Desde {{ formatearFecha(fila.suspension.desde) }}</template>
             <template v-else>Suspendida antes del registro de fechas</template>
@@ -21,21 +36,21 @@
         <div class="acciones-fila">
           <AppButton tamano="sm" variante="secundaria" icono="editar" @click="abrirModalEdicion(fila)">Editar</AppButton>
           <AppButton
+            v-if="fila.estado_membresia !== 'revocada'"
             tamano="sm"
-            :variante="fila.estado === 'activo' ? 'peligro' : 'secundaria'"
+            :variante="fila.estado_membresia === 'activa' ? 'peligro' : 'secundaria'"
             :disabled="fila.uuid === auth.usuario?.uuid"
             @click="alternarEstado(fila)"
           >
-            {{ fila.estado === 'activo' ? 'Suspender' : 'Reactivar' }}
+            {{ fila.estado_membresia === 'activa' ? 'Suspender' : 'Reactivar' }}
           </AppButton>
           <AppButton
-            v-if="fila.dos_factores && fila.uuid !== auth.usuario?.uuid"
+            v-if="fila.estado_membresia !== 'revocada' && fila.uuid !== auth.usuario?.uuid"
             tamano="sm"
             variante="secundaria"
-            icono="escudo"
-            @click="restablecimiento2fa.fila = fila"
+            @click="revocacion.fila = fila"
           >
-            Quitar 2FA
+            Revocar
           </AppButton>
         </div>
       </template>
@@ -44,30 +59,41 @@
       </template>
     </AppTable>
 
-    <AppModal :abierto="!!suspension.fila" titulo="Suspender cuenta" @cerrar="suspension.fila = null">
+    <AppModal :abierto="!!suspension.fila" titulo="Suspender en esta organización" @cerrar="suspension.fila = null">
       <form class="form" @submit.prevent="confirmarSuspension">
         <p class="form__nota">
-          <strong>{{ suspension.fila?.nombre }}</strong> perderá el acceso de inmediato: se cerrarán sus sesiones abiertas
-          y no podrá iniciar sesión hasta que reactives la cuenta. Sus datos se conservan.
+          <strong>{{ suspension.fila?.nombre }}</strong> perderá el acceso a esta organización en su siguiente acción,
+          hasta que la reactives. Su cuenta y su acceso a otras organizaciones no cambian, y sus datos se conservan.
         </p>
         <AppInput v-model="suspension.motivo" label="Motivo (opcional, queda en la bitácora)" maxlength="255" placeholder="Ej. Baja temporal, equipo extraviado…" />
         <div class="acciones-modal">
           <AppButton type="button" variante="secundaria" @click="suspension.fila = null">Cancelar</AppButton>
-          <AppButton type="submit" variante="peligro" :cargando="suspension.enviando">Suspender cuenta</AppButton>
+          <AppButton type="submit" variante="peligro" :cargando="suspension.enviando">Suspender</AppButton>
         </div>
       </form>
     </AppModal>
 
-    <AppModal :abierto="!!restablecimiento2fa.fila" titulo="Quitar verificación en dos pasos" @cerrar="restablecimiento2fa.fila = null">
-      <p class="form__nota">
-        <strong>{{ restablecimiento2fa.fila?.nombre }}</strong> podrá entrar solo con su contraseña hasta que vuelva a
-        activar la verificación en dos pasos desde «Mi perfil». Úsalo cuando la persona perdió su celular y sus
-        códigos de recuperación, después de confirmar su identidad. Queda registrado en la bitácora.
-      </p>
-      <div class="acciones-modal">
-        <AppButton type="button" variante="secundaria" @click="restablecimiento2fa.fila = null">Cancelar</AppButton>
-        <AppButton variante="peligro" :cargando="restablecimiento2fa.enviando" @click="confirmarRestablecimiento2fa">Quitar 2FA</AppButton>
-      </div>
+    <AppModal :abierto="!!revocacion.fila" titulo="Revocar membresía" @cerrar="revocacion.fila = null">
+      <form class="form" @submit.prevent="confirmarRevocacion">
+        <p class="form__nota">
+          <strong>{{ revocacion.fila?.nombre }}</strong> dejará de ser miembro de esta organización. Su historial se conserva
+          y puedes volver a invitarla más adelante. Su cuenta y otras organizaciones no cambian.
+        </p>
+        <AppInput v-model="revocacion.motivo" label="Motivo (opcional, queda en la bitácora)" maxlength="255" />
+        <div class="acciones-modal">
+          <AppButton type="button" variante="secundaria" @click="revocacion.fila = null">Cancelar</AppButton>
+          <AppButton type="submit" variante="peligro" :cargando="revocacion.enviando">Revocar</AppButton>
+        </div>
+      </form>
+    </AppModal>
+
+    <AppModal :abierto="invitacion.abierta" titulo="Invitar persona" @cerrar="invitacion.abierta = false">
+      <form class="form" @submit.prevent="enviarInvitacion">
+        <p class="form__nota">Úsalo para sumar a alguien que ya tiene cuenta en otra organización o para que la persona cree su propia contraseña. Recibirá un enlace válido por 7 días.</p>
+        <AppInput v-model="invitacion.email" type="email" label="Correo" requerido />
+        <AppSelect v-model="invitacion.rol_id" label="Rol en esta organización" requerido placeholder="Seleccione un rol…" :opciones="opcionesRoles" />
+        <AppButton type="submit" :cargando="invitacion.enviando" style="width:100%">Enviar invitación</AppButton>
+      </form>
     </AppModal>
 
     <AppModal :abierto="modalAbierto" titulo="Nuevo usuario" @cerrar="modalAbierto = false">
@@ -151,7 +177,8 @@ function abrirModalEdicion(fila) {
     edicion.nombre = fila.nombre;
     edicion.email = fila.email;
     edicion.password = '';
-    edicion.rol_id = opcionesRoles.value.find((r) => r.label === fila.rol)?.value ?? '';
+    // F2: el rol es el de la membresía en esta organización (por id, no por nombre).
+    edicion.rol_id = fila.rol_id ?? opcionesRoles.value.find((r) => r.label === fila.rol)?.value ?? '';
     modalEdicion.value = true;
 }
 
@@ -197,26 +224,76 @@ async function guardarEdicion() {
         modalEdicion.value = false;
         await cargar();
     } catch (e) {
-        toast.error(e.message);
+        toast.error(e.details?.usuario?.[0] || e.details?.rol_id?.[0] || e.message);
     } finally {
         guardando.value = false;
     }
 }
 
 const suspension = reactive({ fila: null, motivo: '', enviando: false });
-const restablecimiento2fa = reactive({ fila: null, enviando: false });
+const revocacion = reactive({ fila: null, motivo: '', enviando: false });
+const invitacion = reactive({ abierta: false, email: '', rol_id: '', enviando: false });
+const recuperaciones = ref([]);
+const atestiguando = ref(null);
 
-async function confirmarRestablecimiento2fa() {
-    restablecimiento2fa.enviando = true;
+/** Estado mostrado: la cuenta global suspendida (operador) prevalece sobre la membresía. */
+function estadoDe(fila) {
+    if (fila.estado !== 'activo') return { tono: 'riesgo', texto: 'Cuenta suspendida' };
+    if (fila.estado_membresia === 'revocada') return { tono: 'neutral', texto: 'Revocado' };
+    if (fila.estado_membresia === 'suspendida') return { tono: 'riesgo', texto: 'Suspendido aquí' };
+    return { tono: 'exito', texto: 'Activo' };
+}
+
+async function confirmarRevocacion() {
+    revocacion.enviando = true;
     try {
-        await usuariosApi.restablecerDosFactores(restablecimiento2fa.fila.uuid);
-        toast.exito('Se quitó la verificación en dos pasos.');
-        restablecimiento2fa.fila = null;
+        await usuariosApi.revocar(revocacion.fila.uuid, revocacion.motivo.trim() || null);
+        toast.exito('Membresía revocada.');
+        revocacion.fila = null;
         await cargar();
+    } catch (e) {
+        toast.error(e.details?.usuario?.[0] || e.message);
+    } finally {
+        revocacion.enviando = false;
+    }
+}
+
+function abrirInvitacion() {
+    Object.assign(invitacion, { abierta: true, email: '', rol_id: '', enviando: false });
+}
+
+async function enviarInvitacion() {
+    invitacion.enviando = true;
+    try {
+        const { data } = await usuariosApi.invitar(invitacion.email, invitacion.rol_id);
+        toast.exito(data.mensaje || 'Invitación enviada.');
+        invitacion.abierta = false;
+    } catch (e) {
+        toast.error(e.details?.rol_id?.[0] || e.message);
+    } finally {
+        invitacion.enviando = false;
+    }
+}
+
+async function cargarRecuperaciones() {
+    try {
+        const { data } = await usuariosApi.recuperaciones2fa();
+        recuperaciones.value = data.data;
+    } catch {
+        recuperaciones.value = []; // sin permiso o sin solicitudes: la sección no se muestra
+    }
+}
+
+async function atestiguar(solicitud) {
+    atestiguando.value = solicitud.uuid;
+    try {
+        const { data } = await usuariosApi.atestiguarRecuperacion2fa(solicitud.uuid);
+        toast.exito(data.mensaje || 'Identidad validada.');
+        await cargarRecuperaciones();
     } catch (e) {
         toast.error(e.message);
     } finally {
-        restablecimiento2fa.enviando = false;
+        atestiguando.value = null;
     }
 }
 
@@ -228,7 +305,7 @@ async function confirmarSuspension() {
     suspension.enviando = true;
     try {
         await usuariosApi.suspender(suspension.fila.uuid, suspension.motivo.trim() || null);
-        toast.exito('Cuenta suspendida. El usuario perdió el acceso de inmediato.');
+        toast.exito('Membresía suspendida. La persona perdió el acceso a esta organización.');
         suspension.fila = null;
         await cargar();
     } catch (e) {
@@ -240,13 +317,13 @@ async function confirmarSuspension() {
 
 async function alternarEstado(fila) {
     // Suspender pide confirmación y motivo; reactivar es directo.
-    if (fila.estado === 'activo') {
+    if (fila.estado_membresia === 'activa') {
         Object.assign(suspension, { fila, motivo: '', enviando: false });
         return;
     }
     try {
         await usuariosApi.suspender(fila.uuid);
-        toast.exito(fila.estado === 'activo' ? 'Usuario suspendido.' : 'Usuario reactivado.');
+        toast.exito('Membresía reactivada.');
         await cargar();
     } catch (e) {
         toast.error(e.message);
@@ -256,6 +333,7 @@ async function alternarEstado(fila) {
 onMounted(() => {
     cargar();
     cargarRoles();
+    cargarRecuperaciones();
 });
 </script>
 
@@ -263,6 +341,11 @@ onMounted(() => {
 .estado-cuenta { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .estado-cuenta__detalle { font-size: var(--text-xs); color: var(--text-muted); line-height: 1.4; overflow-wrap: anywhere; }
 .acciones-modal { display: flex; justify-content: flex-end; gap: var(--space-3); flex-wrap: wrap; }
+.encabezado__acciones { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.recuperaciones { margin-bottom: var(--space-4); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.recuperaciones h2 { font-size: var(--text-base, 1rem); margin: 0 0 var(--space-2); }
+.recuperaciones__lista { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.recuperaciones__lista li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; overflow-wrap: anywhere; }
 
 .acciones-fila { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 @media (min-width: 721px) { .acciones-fila { justify-content: flex-start; } }
