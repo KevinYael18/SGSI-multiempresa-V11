@@ -103,7 +103,8 @@ class MarcaService
             'logo_oscuro' => (bool) ($activa?->analisis['logo_oscuro'] ?? false),
             'colores' => $this->colores(),
             'version' => $version,
-            'tema_url' => '/api/v1/organizacion/tema.css?v=' . rawurlencode($version),
+            // Multiempresa: la URL lleva la organización (los endpoints públicos no tienen sesión).
+            'tema_url' => '/api/v1/organizacion/tema.css?v=' . rawurlencode($version) . '&org=' . rawurlencode($org->uuid),
         ];
     }
 
@@ -406,7 +407,7 @@ class MarcaService
             'acento' => $base['acento'],
             // CID (adjunto en línea) cuando hay acceso al mensaje; si no, URL pública absoluta.
             'logo_ruta' => $rutaLogo ?? (is_file(resource_path('images/correo/logo-uptex.png')) && $activa === null ? resource_path('images/correo/logo-uptex.png') : null),
-            'logo_url' => $rutaLogo ? rtrim((string) config('app.url'), '/') . '/api/v1/organizacion/marca/logo/correo?v=' . rawurlencode($this->versionPublica()) : null,
+            'logo_url' => $rutaLogo ? rtrim((string) config('app.url'), '/') . '/api/v1/organizacion/marca/logo/correo?v=' . rawurlencode($this->versionPublica()) . '&org=' . rawurlencode($this->organizaciones->actual()->uuid) : null,
             'sitio_web' => $org->sitio_web ?: config('sgsi.correo.sitio_web'),
             'pie' => $this->organizaciones->preferencia('correo_pie'),
         ];
@@ -423,7 +424,7 @@ class MarcaService
     {
         $urls = [];
         foreach (['principal', 'compacto', 'favicon', 'documento', 'correo'] as $v) {
-            $urls[$v] = "/api/v1/organizacion/{$ruta}/{$v}?v=" . rawurlencode($sello);
+            $urls[$v] = "/api/v1/organizacion/{$ruta}/{$v}?v=" . rawurlencode($sello) . '&org=' . rawurlencode($this->organizaciones->actual()->uuid);
         }
 
         return $urls;

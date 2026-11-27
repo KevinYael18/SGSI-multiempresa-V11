@@ -29,13 +29,35 @@ class OrganizacionController extends Controller
     }
 
     /** Sin sesión: nombre, logos y versión del tema. Nada sensible. */
-    public function publica(): JsonResponse
+    public function publica(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->marca->publica()])->header('Cache-Control', 'no-cache');
+        return $this->enOrganizacionPedida($request, fn () => response()->json(['data' => $this->marca->publica()])->header('Cache-Control', 'no-cache'));
+    }
+
+    /**
+     * Multiempresa: los recursos PÚBLICOS de marca (tema, logos) no tienen sesión;
+     * `?org={uuid}` indica de qué organización son (la marca es pública por diseño:
+     * login, correos). Sin `org`, la de la instalación. Un uuid inexistente → 404.
+     */
+    private function enOrganizacionPedida(Request $request, callable $fn): mixed
+    {
+        $uuid = $request->query('org');
+        if (!is_string($uuid) || $uuid === '') {
+            return $fn();
+        }
+        abort_unless(\Illuminate\Support\Str::isUuid($uuid), 404);
+        $organizacion = \App\Models\Organizacion::query()->where('uuid', $uuid)->firstOrFail();
+
+        return app(\App\Support\ContextoOrganizacion::class)->ejecutarEn($organizacion, $fn);
     }
 
     /** Hoja de estilos de la marca activa (mismo origen: cumple la CSP sin estilos en línea). */
     public function tema(Request $request): Response
+    {
+        return $this->enOrganizacionPedida($request, fn () => $this->temaActual($request));
+    }
+
+    private function temaActual(Request $request): Response
     {
         $version = $this->marca->versionPublica();
         $versionada = $request->query('v') === $version;
@@ -50,12 +72,14 @@ class OrganizacionController extends Controller
     }
 
     /** Variantes del logo ACTIVO (públicas: el login y los correos las necesitan). */
-    public function logo(string $variante): BinaryFileResponse
+    public function logo(Request $request, string $variante): BinaryFileResponse
     {
-        $ruta = $this->marca->rutaLogo($variante);
-        abort_if($ruta === null, 404);
+        return $this->enOrganizacionPedida($request, function () use ($variante) {
+            $ruta = $this->marca->rutaLogo($variante);
+            abort_if($ruta === null, 404);
 
-        return $this->imagen($ruta);
+            return $this->imagen($ruta);
+        });
     }
 
     /** Variantes del logo del BORRADOR: solo administradores (vista previa). */

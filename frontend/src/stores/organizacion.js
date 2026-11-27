@@ -47,7 +47,9 @@ export const useOrganizacionStore = defineStore('organizacion', {
         async cargarPublica() {
             try {
                 const { data } = await organizacionApi.publica();
-                this.aplicarPublica(data.data);
+                // Si ya llegó la marca de la organización de la sesión (contexto), la pública
+                // (de la instalación) no la reemplaza aunque responda después.
+                if (!this.contextoCargado) this.aplicarPublica(data.data);
             } catch {
                 // Sin conexión o servidor caído: se queda la identidad inicial de tokens.css.
             }
