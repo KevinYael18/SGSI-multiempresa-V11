@@ -34,7 +34,8 @@ final class OrganizacionPlataformaService
 {
     /** Transiciones permitidas: acción => [estados de origen, estado destino]. */
     private const TRANSICIONES = [
-        'activar' => [[EstadoOrganizacion::EnConfiguracion, EstadoOrganizacion::Suspendida], EstadoOrganizacion::Activa],
+        // También se reactiva una desactivada (los datos se conservaron).
+        'activar' => [[EstadoOrganizacion::EnConfiguracion, EstadoOrganizacion::Suspendida, EstadoOrganizacion::Desactivada], EstadoOrganizacion::Activa],
         'suspender' => [[EstadoOrganizacion::Activa], EstadoOrganizacion::Suspendida],
         'desactivar' => [[EstadoOrganizacion::EnConfiguracion, EstadoOrganizacion::Suspendida], EstadoOrganizacion::Desactivada],
     ];

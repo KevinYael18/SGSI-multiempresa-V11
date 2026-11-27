@@ -90,3 +90,11 @@ it('SUS-01/02: suspender C corta a elena en la siguiente petición; reactivar lo
     mt9En($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/activar", ['motivo' => 'Revisión concluida sin hallazgos'])->assertOk();
     expect((string) mt9En($this->elena, $this->orgC)->getJson('/api/v1/activos')->assertOk()->getContent())->toContain(MT9_MARCA);
 });
+
+it('una organización desactivada se puede reactivar sin perder datos; un motivo corto se rechaza con su razón', function () {
+    mt9En($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/suspender", ['motivo' => 'Revisión de cumplimiento'])->assertOk();
+    mt9En($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/desactivar", ['motivo' => 'Fin del contrato de servicio'])->assertOk()->assertJsonPath('data.estado', 'desactivada');
+    mt9En($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/activar", ['motivo' => 'corto'])->assertErrorDeValidacion('motivo');
+    mt9En($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/activar", ['motivo' => 'Contrato renovado por un año'])->assertOk()->assertJsonPath('data.estado', 'activa');
+    expect((string) mt9En($this->elena, $this->orgC)->getJson('/api/v1/activos')->assertOk()->getContent())->toContain(MT9_MARCA);
+});

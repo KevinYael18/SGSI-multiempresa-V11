@@ -29,7 +29,7 @@
           <div v-for="(etq, clave) in CIFRAS" :key="clave"><dt>{{ etq }}</dt><dd>{{ formatear(clave, o.estadisticas?.[clave]) }}</dd></div>
         </dl>
         <div class="org__botones">
-          <AppButton v-if="['en_configuracion', 'suspendida'].includes(o.estado)" tamano="sm" @click="pedirMotivo(o, 'activar')">Activar</AppButton>
+          <AppButton v-if="['en_configuracion', 'suspendida', 'desactivada'].includes(o.estado)" tamano="sm" @click="pedirMotivo(o, 'activar')">{{ o.estado === 'en_configuracion' ? 'Activar' : 'Reactivar' }}</AppButton>
           <AppButton v-if="o.estado === 'activa' && !o.principal" tamano="sm" variante="secundaria" @click="pedirMotivo(o, 'suspender')">Suspender</AppButton>
           <AppButton v-if="['en_configuracion', 'suspendida'].includes(o.estado) && !o.principal" tamano="sm" variante="peligro" @click="pedirMotivo(o, 'desactivar')">Desactivar</AppButton>
           <AppButton tamano="sm" variante="fantasma" @click="abrirAdministradores(o)">Administradores</AppButton>
@@ -76,7 +76,13 @@
         Publicada: versión <strong>{{ app.actual.version }}</strong> · {{ formatear('bytes', app.actual.tamano_bytes) }} · {{ fecha(app.actual.publicada_en) }}<br />
         SHA-256: <code>{{ app.actual.sha256 }}</code>
       </p>
-      <p class="plat__nota" v-else>Esta organización aún no tiene app Android. Genérala con <code>scripts/android/generar-apk-organizacion.sh {{ app.org?.slug }} &lt;url&gt;</code>.</p>
+      <p class="plat__nota" v-else>Esta organización aún no tiene app Android publicada.</p>
+      <ol class="plat__pasos">
+        <li><strong>Genera la app</strong> en la Mac del proyecto (usa el nombre y el logo de esta empresa):<br />
+          <code>scripts/android/generar-apk-organizacion.sh {{ app.org?.slug }} {{ origen }} 1.0.0 1</code></li>
+        <li><strong>Súbela aquí</strong>: elige el archivo <code>.apk</code> que se creó en <code>android/build/apk-organizaciones/</code> y escribe la misma versión.</li>
+        <li><strong>Listo</strong>: sus miembros verán <em>«Descargar app Android»</em> en el menú de su nombre. Ninguna otra empresa la ve.</li>
+      </ol>
       <form class="plat__form" @submit.prevent="publicarApp">
         <AppInput v-model="app.version" label="Versión" requerido ayuda="La misma que usaste al generarla (p. ej. 1.1.0)." />
         <label class="plat__campo">Archivo APK
@@ -129,12 +135,13 @@
 
     <AppModal :abierto="motivo.abierto" :titulo="`${etiquetaAccion(motivo.accion)}: ${motivo.org?.nombre ?? ''}`" @cerrar="motivo.abierto = false">
       <form class="plat__form" @submit.prevent="confirmarEstado">
-        <AppInput v-model="motivo.texto" label="Motivo (queda en la bitácora)" requerido ayuda="Al menos 10 caracteres." :error="motivo.error" />
+        <AppInput v-model="motivo.texto" label="Motivo (queda en la bitácora)" requerido
+                  :ayuda="faltanMotivo > 0 ? `Escribe al menos 10 caracteres (faltan ${faltanMotivo}).` : 'Listo.'" :error="motivo.error" />
         <p v-if="motivo.accion === 'suspender'" class="plat__nota">Sus usuarios pierden el acceso en su siguiente petición. Los datos se conservan.</p>
       </form>
       <template #footer>
         <AppButton variante="fantasma" @click="motivo.abierto = false">Cancelar</AppButton>
-        <AppButton :variante="motivo.accion === 'activar' ? 'primaria' : 'peligro'" :cargando="motivo.enviando" @click="confirmarEstado">{{ etiquetaAccion(motivo.accion) }}</AppButton>
+        <AppButton :variante="motivo.accion === 'activar' ? 'primaria' : 'peligro'" :cargando="motivo.enviando" :disabled="faltanMotivo > 0" @click="confirmarEstado">{{ etiquetaAccion(motivo.accion) }}</AppButton>
       </template>
     </AppModal>
 
@@ -219,6 +226,7 @@ async function publicarApp() {
 const ocupado = ref(null);
 const solicitud = reactive({ abierto: false, organizacion: '', modulos: [], incluye_descargas: false, motivo: '', error: '', enviando: false });
 const origen = typeof window !== 'undefined' ? window.location.origin : '';
+const faltanMotivo = computed(() => Math.max(0, 10 - (motivo.texto || '').trim().length));
 const tieneOrganizaciones = computed(() => organizacion.disponibles.length > 0);
 
 const tonoEstado = (e) => ESTADOS[e]?.[1] ?? 'neutral';
@@ -231,8 +239,12 @@ function formatear(clave, valor) {
     if (n < 1024) return `${n} B`;
     return n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 }
-const errorDe = (e, campo) => e?.response?.data?.error?.details?.[campo]?.[0] ?? '';
-const mensajeDe = (e) => e?.response?.data?.error?.message || e?.message || 'No se pudo completar la operación.';
+// api/http.js ya normaliza el error: { status, code, message, details }.
+const errorDe = (e, campo) => e?.details?.[campo]?.[0] ?? '';
+const mensajeDe = (e) => {
+    const detalle = Object.values(e?.details ?? {}).flat()[0];
+    return detalle || e?.message || 'No se pudo completar la operación.';
+};
 
 async function cargar() {
     cargando.value = true;
@@ -387,6 +399,8 @@ onMounted(cargar);
 .plat__bitacora ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .plat__bitacora li { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm, 14px); border-bottom: 1px solid var(--border, #e3e7e4); padding-bottom: 6px; }
 .plat__bitacora time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.plat__pasos { margin: 0 0 var(--space-3, 12px); padding-left: 1.2em; display: grid; gap: 6px; font-size: var(--text-sm, 14px); }
+.plat__pasos code { overflow-wrap: anywhere; }
 .plat__soporte-cabecera { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
 .plat__soporte h2 { font-size: 1.05rem; margin: 0; }
 .plat__accesos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }

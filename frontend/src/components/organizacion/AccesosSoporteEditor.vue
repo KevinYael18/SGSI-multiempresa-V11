@@ -52,7 +52,7 @@ async function cargar() {
     try {
         accesos.value = (await soporteApi.deLaOrganizacion()).data.data;
     } catch (e) {
-        error.value = e?.response?.data?.error?.message || 'No se pudieron cargar los accesos de soporte.';
+        error.value = e?.message || 'No se pudieron cargar los accesos de soporte.';
     } finally {
         cargando.value = false;
     }
@@ -65,7 +65,7 @@ async function decidir(acceso, accion) {
         toast.exito({ aprobar: 'Acceso aprobado.', rechazar: 'Solicitud rechazada.', revocar: 'Acceso revocado.' }[accion]);
         await cargar();
     } catch (e) {
-        toast.error(e?.response?.data?.error?.message || 'No se pudo completar la acción.');
+        toast.error(Object.values(e?.details ?? {}).flat()[0] || e?.message || 'No se pudo completar la acción.');
     } finally {
         ocupado.value = null;
     }
