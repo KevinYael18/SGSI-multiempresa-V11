@@ -55,6 +55,15 @@ class MarcaService
 
     // ------------------------------------------------------------ lectura
 
+    /** Colores de una organización que aún no configura su marca (neutros, sin identidad ajena). */
+    public const COLORES_NEUTROS = ['primario' => '#1F4E79', 'secundario' => '#4F81BD', 'acento' => '#C8102E'];
+
+    /** ¿La organización actual es la de la instalación (la única con la identidad inicial)? */
+    public function esInstalacion(): bool
+    {
+        return $this->organizaciones->actual()->slug === \App\Support\Organizacion\PortalOrganizacion::INSTALACION;
+    }
+
     public function activa(): ?MarcaOrganizacion
     {
         $orgId = $this->organizaciones->actual()->id;
@@ -370,6 +379,15 @@ class MarcaService
         $org = $this->organizaciones->actual();
         $colores = config('sgsi.reportes.colores');
         $activa = $this->activa();
+        if ($activa === null && ! $this->esInstalacion()) {
+            // Organización sin marca propia todavía: colores neutros, nunca los de la instalación.
+            $n = self::COLORES_NEUTROS;
+            $colores = array_merge($colores, [
+                'primario' => $n['primario'], 'primario_fuerte' => Color::mezclar($n['primario'], '#000000', 0.22),
+                'primario_suave' => Color::mezclar($n['primario'], '#FFFFFF', 0.9), 'lima' => $n['secundario'],
+                'zebra' => Color::mezclar($n['primario'], '#FFFFFF', 0.95),
+            ]);
+        }
         if ($activa !== null) {
             $base = $this->paleta->tokens($this->colores($activa), $activa->preset)['base_aplicada'];
             $colores = array_merge($colores, [
@@ -388,7 +406,8 @@ class MarcaService
             'sistema' => $org->nombre_sistema,
             'colores' => $colores,
             'acento' => $activa ? $this->paleta->tokens($this->colores($activa), $activa->preset)['base_aplicada']['acento'] : $colores['rojo'],
-            'logo' => $this->rutaLogo('documento') ?? (string) config('sgsi.reportes.logo'),
+            // El logo de respaldo (UPTex) es SOLO de la organización de la instalación.
+            'logo' => $this->rutaLogo('documento') ?? ($this->esInstalacion() ? (string) config('sgsi.reportes.logo') : ''),
             'marca_agua' => $this->marcaAgua($activa) + ['activa' => (bool) $this->organizaciones->preferencia('reportes_marca_agua')],
             'contacto' => $this->organizaciones->preferencia('reportes_mostrar_contacto') ? implode(' · ', $contacto) : '',
             'zona_horaria' => $org->zona_horaria ?: 'America/Mexico_City',
@@ -402,11 +421,14 @@ class MarcaService
     {
         $org = $this->organizaciones->actual();
         $activa = $this->activa();
-        $base = $activa ? $this->paleta->tokens($this->colores($activa), $activa->preset)['base_aplicada'] : GeneradorPaleta::COLORES_INICIALES;
+        $instalacion = $this->esInstalacion();
+        $base = $activa ? $this->paleta->tokens($this->colores($activa), $activa->preset)['base_aplicada']
+            : ($instalacion ? GeneradorPaleta::COLORES_INICIALES : self::COLORES_NEUTROS);
         $rutaLogo = $this->rutaLogo('correo');
 
         return [
-            'personalizada' => $activa !== null,
+            // Solo la instalación usa la identidad inicial (UPTex); las demás, la suya o su nombre.
+            'personalizada' => $activa !== null || ! $instalacion,
             'nombre' => $org->nombre,
             'nombre_corto' => $org->nombre_corto,
             'sistema' => $org->nombre_sistema,
@@ -416,7 +438,7 @@ class MarcaService
             'secundario' => $base['secundario'],
             'acento' => $base['acento'],
             // CID (adjunto en línea) cuando hay acceso al mensaje; si no, URL pública absoluta.
-            'logo_ruta' => $rutaLogo ?? (is_file(resource_path('images/correo/logo-uptex.png')) && $activa === null ? resource_path('images/correo/logo-uptex.png') : null),
+            'logo_ruta' => $rutaLogo ?? (is_file(resource_path('images/correo/logo-uptex.png')) && $activa === null && $instalacion ? resource_path('images/correo/logo-uptex.png') : null),
             'logo_url' => $rutaLogo ? rtrim((string) config('app.url'), '/') . '/api/v1/organizacion/marca/logo/correo?v=' . rawurlencode($this->versionPublica()) . '&org=' . rawurlencode($this->organizaciones->actual()->uuid) : null,
             'sitio_web' => $org->sitio_web ?: config('sgsi.correo.sitio_web'),
             'pie' => $this->organizaciones->preferencia('correo_pie'),

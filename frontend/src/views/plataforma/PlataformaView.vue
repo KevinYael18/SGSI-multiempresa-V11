@@ -168,6 +168,7 @@
       </ul>
       <form v-if="!admins.lista.some((a) => a.estado === 'activa')" class="plat__form" @submit.prevent="invitar">
         <AppInput v-model="admins.email" type="email" label="Correo del primer administrador" requerido :error="admins.error" />
+        <p v-if="admins.org?.estado && admins.org.estado !== 'activa'" class="plat__nota" role="note">La organización aún no está activa: la persona invitada podrá usar el enlace del correo en cuanto la actives (el mismo enlace, durante su vigencia).</p>
       </form>
       <p v-else class="plat__nota">La organización ya tiene un administrador activo: él gestiona sus usuarios.</p>
       <template #footer>
@@ -355,7 +356,7 @@ async function invitar() {
     try {
         await plataformaApi.invitarAdministrador(admins.org.uuid, admins.email);
         admins.abierto = false;
-        toast.exito('Invitación enviada.');
+        toast.exito(admins.org?.estado === 'activa' ? 'Invitación enviada.' : 'Invitación enviada. Activa la organización para que pueda aceptarla.');
     } catch (e) {
         admins.error = errorDe(e, 'email') || mensajeDe(e);
     } finally {

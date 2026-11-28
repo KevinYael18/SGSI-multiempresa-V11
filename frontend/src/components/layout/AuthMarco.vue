@@ -59,5 +59,8 @@ defineProps({ icono: { type: String, default: '' } });
 @media (max-width: 640px) {
     .auth-marco { justify-content: flex-start; padding-top: calc(var(--space-8) + env(safe-area-inset-top, 0px)); }
     .auth-marco__tarjeta { padding: var(--space-5); }
+    /* En el teléfono el fondo de marca cubre toda la pantalla: sin el corte a media altura. */
+    .auth-marco__fondo { inset: 0; height: auto; }
+    .auth-marco__copy { color: rgba(255, 255, 255, 0.85); }
 }
 </style>

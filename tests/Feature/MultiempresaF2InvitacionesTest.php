@@ -162,3 +162,17 @@ it('quien no gestiona usuarios no puede invitar ni ver invitaciones; un admin no
     expect(mt2iEn($adminA, $this->orgA)->getJson('/api/v1/organizacion/invitaciones')->assertOk()->json('data'))->toBe([]);
     mt2iEn($adminA, $this->orgA)->deleteJson("/api/v1/organizacion/invitaciones/{$uuid}")->assertNotFound();
 });
+
+it('si la organización aún no está activa, el enlace dice por qué y funciona en cuanto se activa', function () {
+    mt2iInvitar('pronto@demo.test', $this->rolesB[PlantillasRoles::CONSULTA])->assertStatus(202);
+    $token = mt2iToken('pronto@demo.test');
+    $this->orgB->forceFill(['estado' => \App\Enums\EstadoOrganizacion::EnConfiguracion])->save();
+
+    $msg = $this->postJson('/api/v1/invitaciones/consultar', ['token' => $token])->assertStatus(422)->json('error.details.token.0');
+    expect($msg)->toContain('aún no está activa')->toContain('Comercial Demo');
+    $this->postJson('/api/v1/invitaciones/consultar', ['token' => str_repeat('a', 80)])->assertStatus(422)
+        ->assertJsonPath('error.details.token.0', 'La invitación no es válida, ya se usó, se revocó o venció.');
+
+    $this->orgB->forceFill(['estado' => \App\Enums\EstadoOrganizacion::Activa])->save();
+    $this->postJson('/api/v1/invitaciones/consultar', ['token' => $token])->assertOk();
+});

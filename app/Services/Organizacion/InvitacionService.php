@@ -81,8 +81,15 @@ class InvitacionService
     public function porToken(string $token): Invitacion
     {
         $invitacion = Invitacion::query()->with(['organizacion', 'rol'])->where('token_hash', hash('sha256', $token))->first();
-        if ($invitacion === null || !$invitacion->vigente() || !$invitacion->organizacion?->esOperable()) {
+        if ($invitacion === null || !$invitacion->vigente() || $invitacion->organizacion === null) {
             throw ValidationException::withMessages(['token' => 'La invitación no es válida, ya se usó, se revocó o venció.']);
+        }
+        // La invitación es válida, pero la organización aún no admite miembros: se dice
+        // con claridad (solo lo ve quien tiene el enlace) y el MISMO enlace servirá después.
+        if (!$invitacion->organizacion->esOperable()) {
+            throw ValidationException::withMessages(['token' => $invitacion->organizacion->estado === \App\Enums\EstadoOrganizacion::EnConfiguracion
+                ? "La organización «{$invitacion->organizacion->nombre}» aún no está activa. Cuando el administrador de la plataforma la active, este mismo enlace funcionará."
+                : "La organización «{$invitacion->organizacion->nombre}» no está disponible por ahora. Contacta al administrador de la plataforma."]);
         }
 
         return $invitacion;

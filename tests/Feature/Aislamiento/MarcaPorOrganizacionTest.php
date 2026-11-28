@@ -25,3 +25,23 @@ it('la marca pública de B (por ?org) es la de B, no la de la instalación', fun
     $this->get("/api/v1/organizacion/tema.css?org={$this->orgB->uuid}")->assertOk();
     $this->getJson('/api/v1/organizacion/publica?org=' . Str::uuid())->assertNotFound();
 });
+
+it('una organización sin marca propia no usa el logo ni los colores de la instalación en correos y documentos', function () {
+    $marca = app(\App\Services\Marca\MarcaService::class);
+    $ctx = app(ContextoOrganizacion::class);
+    $deB = $ctx->ejecutarEn($this->orgB, fn () => [$marca->paraCorreo(), $marca->paraDocumentos()]);
+    $deA = $ctx->ejecutarEn($this->orgA, fn () => [$marca->paraCorreo(), $marca->paraDocumentos()]);
+
+    expect($deB[0]['personalizada'])->toBeTrue()
+        ->and($deB[0]['nombre_corto'])->toBe('PDemo')
+        ->and($deB[0]['logo_ruta'])->toBeNull()
+        ->and($deB[0]['primario'])->toBe(\App\Services\Marca\MarcaService::COLORES_NEUTROS['primario'])
+        ->and($deB[1]['logo'])->toBe('')
+        ->and($deB[1]['colores']['primario'])->toBe(\App\Services\Marca\MarcaService::COLORES_NEUTROS['primario']);
+    expect($deA[0]['primario'])->toBe(\App\Support\Marca\GeneradorPaleta::COLORES_INICIALES['primario'])
+        ->and($deA[1]['logo'])->toBe((string) config('sgsi.reportes.logo'));
+
+    $html = $ctx->ejecutarEn($this->orgB, fn () => (string) (new \App\Notifications\InvitacionOrganizacionNotification('tok', 'Plantel Demo', 'Consulta'))
+        ->toMail(new \Illuminate\Notifications\AnonymousNotifiable())->render());
+    expect($html)->toContain('PDemo')->not->toContain('#0A7A3D');
+});
