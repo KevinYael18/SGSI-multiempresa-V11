@@ -17,13 +17,14 @@ Las fases F1–F10 y sus pruebas están en `docs/plataforma/resultados-fase-*.md
 
 | Tema | Comportamiento |
 |------|----------------|
-| Acceso | Cada organización entra por **su portal**: `https://<servidor>/acceso/<portal>`. UPTex es `/acceso/principal`. Solo sus miembros entran por él y la sesión queda **fijada** a esa organización. `/login` lleva al último portal usado en ese navegador |
+| Acceso | Cada organización entra por **su portal**: `https://<servidor>/acceso/<portal>`. La organización matriz es `/acceso/principal`. Solo sus miembros entran por él y la sesión queda **fijada** a esa organización. Cada portal tiene **su propia sesión** (cookie propia): en el mismo navegador, en pestañas distintas, pueden estar abiertas la matriz y otra organización con cuentas diferentes. `/login` lleva al portal de la pestaña (o al último usado) |
 | Datos | Aislamiento en cuatro capas: modelo, autorización, base de datos (FK compuestas) y caché por organización. `php artisan sgsi:verificar-aislamiento --exigir-columnas` debe responder «Sin violaciones» |
 | Marca | Logo, colores, correos (recuperación, avisos), PDF y Excel con la identidad de cada organización |
 | Módulos | **Solo el administrador de la plataforma** los activa o desactiva: Panel de plataforma → Organización → **Módulos**. La organización solo los consulta |
 | PWA | Cada portal instala **su** PWA: nombre, colores, icono desde su logo e inicio en su portal |
 | App Android | **Una APK por organización**: su nombre, su icono, su paquete (`com.uptex.sgsi.<portal>`) y su portal como pantalla inicial. Solo sus miembros la ven («Descargar app Android» en su menú) |
-| Operador de plataforma | `/plataforma`: alta de organizaciones, estado, módulos, app Android, primer administrador, acceso de soporte (aprobado por la organización, solo lectura, máximo 2 h) y bitácora de plataforma |
+| Centro de Control | `/plataforma`: pantalla inicial de los operadores. Resumen global, organizaciones (búsqueda, filtros, tarjetas o tabla), invitaciones de incorporación, operadores y permisos, solicitudes de soporte (aprobadas por la organización, solo lectura, máximo 2 h) y bitácora con filtros. «Ir a mi organización» abre el SGSI de la organización matriz; «← Centro de Control» regresa sin cerrar sesión |
+| Operadores y permisos | Alta **privada** desde el Centro de Control (permiso «Operadores de plataforma»); nunca por la invitación de una organización. Permisos: crear organizaciones, cambiar su estado, configurarlas, invitaciones, soporte, bitácora, cuentas y operadores. Se exigen en el servidor en cada ruta. Siempre queda al menos un operador que administra operadores |
 | Seguridad | 2FA obligatoria para administradores y operadores. IP en la bitácora con purga a 12 meses. Proxies de confianza explícitos |
 
 ## 2. Alta de una organización nueva (operador)
