@@ -18,7 +18,7 @@ beforeEach(function () {
     $this->operador = Usuario::factory()->create(['rol_id' => $rolConsulta->id]);
     \App\Models\Membresia::query()->where('usuario_id', $this->operador->id)->delete();
     $this->operador->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmado_at' => now()])->save();
-    \App\Models\OperadorPlataforma::query()->create(['usuario_id' => $this->operador->id, 'activo' => true]);
+    \App\Models\OperadorPlataforma::query()->create(['usuario_id' => $this->operador->id, 'activo' => true, 'permisos' => \App\Support\Plataforma\PermisosPlataforma::todos()]);
     $this->uuidOrg = \App\Models\Organizacion::query()->where('slug', 'principal')->value('uuid');
 });
 

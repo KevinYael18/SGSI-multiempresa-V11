@@ -3,6 +3,7 @@ import { useOrganizacionStore } from './organizacion';
 import authApi from '../api/auth';
 import { limpiarCachesPwa } from '../pwa/servicio';
 import { desactivarPush } from '../pwa/push';
+import { olvidarContextoTrabajo } from '../contextoTrabajo';
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -21,6 +22,9 @@ export const useAuthStore = defineStore('auth', {
         esAdministrador: (state) => state.usuario?.rol_clave === 'administrador_organizacion',
         /** F9a: operador de plataforma (la API lo verifica en cada petición). */
         esOperador: (state) => Boolean(state.usuario?.es_operador_plataforma),
+        /** Centro de Control: permisos del operador (solo para mostrar; la API exige cada uno). */
+        permisosPlataforma: (state) => state.usuario?.permisos_plataforma ?? [],
+        puedePlataforma: (state) => (permiso) => (state.usuario?.permisos_plataforma ?? []).includes(permiso),
         /** P-7: su rol exige 2FA y aún no la tiene → solo puede enrolarse. */
         dosFactoresRequerido: (state) => Boolean(state.usuario?.dos_factores_requerido),
     },
@@ -63,6 +67,7 @@ export const useAuthStore = defineStore('auth', {
                 await authApi.logout();
             } finally {
                 this.usuario = null;
+                olvidarContextoTrabajo(); // el siguiente inicio de sesión de un operador empieza en el Centro de Control
                 // El siguiente usuario puede tener otro rol: se vuelve a pedir el contexto.
                 useOrganizacionStore().olvidarContexto();
                 // PWA: vacía las cachés del Service Worker (solo archivos públicos de

@@ -68,6 +68,8 @@ class RepositoryServiceProvider extends ServiceProvider
         // Multiempresa F1: organización activa de la petición o del job (diseño §13.1).
         // scoped(): se reinicia en cada petición y en cada job, sin contexto residual.
         $this->app->scoped(\App\Support\ContextoOrganizacion::class);
+        // Multiempresa: cookie XSRF propia de cada portal (sesiones independientes por organización).
+        $this->app->bind(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \App\Http\Middleware\ValidarCsrfPorPortal::class);
     }
 
     public function boot(): void
@@ -86,6 +88,8 @@ class RepositoryServiceProvider extends ServiceProvider
         // (fail-closed → error) o, peor, con el de otra petición.
         $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
         if ($kernel instanceof \Illuminate\Foundation\Http\Kernel) {
+            // Una sesión por portal: el nombre de la cookie se decide antes de StartSession.
+            $kernel->prependMiddleware(\App\Http\Middleware\UsarSesionDelPortal::class);
             $kernel->addToMiddlewarePriorityBefore(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\AsegurarCuentaActiva::class);
             $kernel->addToMiddlewarePriorityBefore(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ResolverOrganizacionActiva::class);
         }

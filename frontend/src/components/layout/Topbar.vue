@@ -17,6 +17,11 @@
       </div>
 
       <div class="topbar__acciones">
+        <!-- Centro de Control: el operador vuelve a la plataforma sin cerrar sesión. -->
+        <button v-if="auth.esOperador" type="button" class="topbar__centro" title="Volver al Centro de Control" @click="irAlCentro">
+          <AppIcon name="flecha-izq" :size="16" />
+          <span>Centro de Control</span>
+        </button>
         <button
           class="topbar__icono-btn topbar__buscar-movil"
           :aria-label="buscadorAbierto ? 'Cerrar búsqueda' : 'Buscar'"
@@ -98,10 +103,10 @@
                 <span class="topbar__menu-texto">Descargar app Android<small>Versión {{ appAndroid.version }} de {{ organizacion.nombreCorto }}</small></span>
               </a>
               <!-- Multiempresa F9a: solo operadores de plataforma. -->
-              <RouterLink v-if="auth.esOperador" :to="{ name: 'plataforma' }" class="topbar__menu-item" role="menuitem" @click="cerrarMenu()">
+              <button v-if="auth.esOperador" type="button" class="topbar__menu-item" role="menuitem" @click="cerrarMenu(); irAlCentro()">
                 <span class="topbar__menu-icono"><AppIcon name="escudo" :size="17" /></span>
-                <span class="topbar__menu-texto">Panel de plataforma<small>Organizaciones y estado</small></span>
-              </RouterLink>
+                <span class="topbar__menu-texto">Centro de Control<small>Administración de la plataforma</small></span>
+              </button>
               <button class="topbar__menu-item" role="menuitem" @click="ui.alternarTema($event)">
                 <span class="topbar__menu-icono"><AppIcon :name="ui.tema === 'light' ? 'luna' : 'sol'" :size="17" /></span>
                 <span class="topbar__menu-texto">{{ ui.tema === 'light' ? 'Modo oscuro' : 'Modo claro' }}</span>
@@ -138,6 +143,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
 import { useUiStore } from '../../stores/ui';
 import GlobalSearch from '../GlobalSearch.vue';
+import { volverAlCentro } from '../../contextoTrabajo';
 import NotificationBell from '../NotificationBell.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import UserAvatar from '../ui/UserAvatar.vue';
@@ -146,6 +152,10 @@ const auth = useAuthStore();
 const puedeUsarIa = computed(() => (auth.usuario?.permisos ?? []).includes('ia.usar'));
 const ui = useUiStore();
 const router = useRouter();
+function irAlCentro() {
+    volverAlCentro();
+    router.push({ name: 'plataforma' });
+}
 const route = useRoute();
 
 async function salir() {
@@ -331,4 +341,12 @@ watch(() => route.fullPath, () => {
     .topbar__marca img { width: 54px; }
 }
 :global([data-theme='dark']) .topbar__logo--placa { background: #fff; border-radius: 6px; padding: 2px; }
+.topbar__centro {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-muted);
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    transition: color 160ms, border-color 160ms, background 160ms;
+}
+.topbar__centro:hover { color: var(--c-primary); border-color: var(--c-primary); background: var(--c-primary-soft); }
+@media (max-width: 760px) { .topbar__centro span { display: none; } .topbar__centro { padding: 0 9px; } }
 </style>

@@ -37,4 +37,10 @@ class Invitacion extends Model
     {
         return $this->aceptada_en === null && $this->revocada_en === null && $this->expira_en->isFuture();
     }
+
+    /** Quién envió la invitación (para el Centro de Control). */
+    public function creador(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'creada_por');
+    }
 }

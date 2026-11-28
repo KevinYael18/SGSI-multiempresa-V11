@@ -28,7 +28,7 @@ beforeEach(function () {
     // organización suspende membresías (ver MultiempresaF2Test).
     $this->operador = Usuario::factory()->create(['rol_id' => Rol::factory()->create(['nombre' => 'Consulta'])->id]);
     $this->operador->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmado_at' => now()])->save();
-    \App\Models\OperadorPlataforma::query()->create(['usuario_id' => $this->operador->id, 'activo' => true]);
+    \App\Models\OperadorPlataforma::query()->create(['usuario_id' => $this->operador->id, 'activo' => true, 'permisos' => \App\Support\Plataforma\PermisosPlataforma::todos()]);
 });
 
 /** Simula la siguiente petición real: el guard vuelve a leer al usuario de la BD. */

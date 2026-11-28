@@ -8,7 +8,17 @@ export default {
     cambiarEstado: (uuid, accion, motivo) => http.post(`/v1/plataforma/organizaciones/${uuid}/${accion}`, { motivo }),
     cambiarPortal: (uuid, portal) => http.patch(`/v1/plataforma/organizaciones/${uuid}/portal`, { portal }),
     invitarAdministrador: (uuid, email) => http.post(`/v1/plataforma/organizaciones/${uuid}/administradores`, { email }),
-    bitacora: (page = 1) => http.get('/v1/plataforma/bitacora', { params: { page } }),
+    bitacora: (params = {}) => http.get('/v1/plataforma/bitacora', { params: typeof params === 'number' ? { page: params } : params }),
+    // Centro de Control: indicadores globales, invitaciones de incorporación y operadores.
+    resumen: () => http.get('/v1/plataforma/resumen'),
+    invitaciones: (params = {}) => http.get('/v1/plataforma/invitaciones', { params }),
+    reenviarInvitacion: (uuid) => http.post(`/v1/plataforma/invitaciones/${uuid}/reenviar`),
+    cancelarInvitacion: (uuid) => http.post(`/v1/plataforma/invitaciones/${uuid}/cancelar`),
+    operadores: () => http.get('/v1/plataforma/operadores'),
+    crearOperador: (datos) => http.post('/v1/plataforma/operadores', datos),
+    permisosOperador: (uuid, permisos) => http.put(`/v1/plataforma/operadores/${uuid}/permisos`, { permisos }),
+    habilitarOperador: (uuid) => http.post(`/v1/plataforma/operadores/${uuid}/habilitar`),
+    deshabilitarOperador: (uuid) => http.post(`/v1/plataforma/operadores/${uuid}/deshabilitar`),
     // App Android de cada organización (la publica SOLO la plataforma).
     appAndroid: (uuid) => http.get(`/v1/plataforma/organizaciones/${uuid}/app-android`),
     publicarAppAndroid: (uuid, archivo, version) => {

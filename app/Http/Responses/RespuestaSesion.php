@@ -26,6 +26,8 @@ final class RespuestaSesion
         $datos['dos_factores_requerido'] = $activa !== null && $usuario->requiereDosFactores() && !$usuario->tieneDosFactores();
         // F9a: la SPA muestra el panel de plataforma solo a operadores activos (la API lo exige igualmente).
         $datos['es_operador_plataforma'] = $usuario->esOperadorPlataforma();
+        // Centro de Control: qué acciones mostrar (la API vuelve a exigir cada permiso).
+        $datos['permisos_plataforma'] = $datos['es_operador_plataforma'] ? $usuario->permisosPlataforma() : [];
 
         return response()->json(['data' => $datos + app(SelectorOrganizacion::class)->resumen($usuario, $activa)]);
     }

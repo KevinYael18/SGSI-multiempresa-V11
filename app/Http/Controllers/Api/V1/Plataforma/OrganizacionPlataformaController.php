@@ -73,14 +73,23 @@ class OrganizacionPlataformaController extends Controller
 
     public function bitacora(Request $request): JsonResponse
     {
-        $pagina = $this->servicio->bitacora(Paginacion::porPagina($request, 25));
+        $filtros = $request->validate([
+            'evento' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
+            'organizacion' => ['nullable', 'uuid'],
+            'operador' => ['nullable', 'uuid'],
+            'desde' => ['nullable', 'date'],
+            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+        ]);
+        $pagina = $this->servicio->bitacora(Paginacion::porPagina($request, 25), $filtros);
+        $nombres = Organizacion::query()->whereIn('uuid', collect($pagina->items())->pluck('cambios.organizacion')->filter()->unique())->pluck('nombre', 'uuid');
 
         return response()->json([
             // Solo metadatos: nunca el detalle `cambios` completo (puede traer correos o datos de cuentas).
             'data' => collect($pagina->items())->map(fn (ActivityLog $r) => [
                 'id' => $r->id, 'entidad' => $r->entidad, 'accion' => $r->accion,
                 'evento' => $r->cambios['evento'] ?? null, 'organizacion' => $r->cambios['organizacion'] ?? null,
-                'usuario' => $r->usuario?->nombre ?? 'Sistema', 'origen' => $r->origen, 'creado_en' => $r->created_at?->toIso8601String(),
+                'organizacion_nombre' => $nombres[$r->cambios['organizacion'] ?? ''] ?? null,
+                'usuario' => $r->usuario?->nombre ?? 'Sistema', 'usuario_uuid' => $r->usuario?->uuid, 'origen' => $r->origen, 'creado_en' => $r->created_at?->toIso8601String(),
             ]),
             'meta' => ['current_page' => $pagina->currentPage(), 'last_page' => $pagina->lastPage(), 'total' => $pagina->total()],
         ]);

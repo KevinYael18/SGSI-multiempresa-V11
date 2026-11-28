@@ -124,6 +124,19 @@ class Usuario extends Authenticatable
         return OperadorPlataforma::query()->where('usuario_id', $this->id)->where('activo', true)->exists();
     }
 
+    /** Permisos del Centro de Control de un operador ACTIVO (vacío si no lo es). */
+    public function permisosPlataforma(): array
+    {
+        $operador = OperadorPlataforma::query()->where('usuario_id', $this->id)->where('activo', true)->first();
+
+        return $operador?->permisos() ?? [];
+    }
+
+    public function tienePermisoPlataforma(string $permiso): bool
+    {
+        return in_array($permiso, $this->permisosPlataforma(), true);
+    }
+
     /**
      * ¿Esta persona está OBLIGADA a tener 2FA en la organización activa?
      * (P-7 / ADR-21): administradores siempre; todos si la organización tiene

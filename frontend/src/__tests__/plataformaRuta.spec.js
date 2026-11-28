@@ -92,18 +92,36 @@ describe('dirección de otra organización con una sesión abierta', () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         localStorage.clear();
+        sessionStorage.clear();
     });
 
-    it('muestra el inicio de sesión de esa organización (aviso), no el tablero de la actual', async () => {
+    it('esta pestaña pasa a la sesión PROPIA de esa organización (recarga), sin cerrar la de la actual', async () => {
         const auth = useAuthStore();
         auth.usuario = { nombre: 'Kevin', rol_clave: 'administrador_organizacion' };
         auth.listo = true;
         useOrganizacionStore().aplicarSesion({ organizacion_activa: { ...A, portal: 'principal' }, organizaciones: [A], sin_organizaciones: false });
+        const { fijarPortal, portalActual } = await import('../portal');
+        fijarPortal('principal');
+        const asignar = vi.fn();
+        const original = window.location;
+        delete window.location;
+        window.location = { ...original, assign: asignar };
 
         await router.push('/acceso/ept');
-        expect(router.currentRoute.value.name).toBe('login-portal');
+        expect(asignar).toHaveBeenCalledWith('/acceso/ept'); // recarga con la cookie de sesión de «ept»
+        expect(portalActual()).toBe('ept');
+        expect(auth.autenticado).toBe(true); // la sesión de la otra organización sigue abierta (su propia cookie)
+        window.location = original;
+    });
+
+    it('su propia dirección con sesión abierta lleva al tablero', async () => {
+        const auth = useAuthStore();
+        auth.usuario = { nombre: 'Kevin', rol_clave: 'administrador_organizacion' };
+        auth.listo = true;
+        useOrganizacionStore().aplicarSesion({ organizacion_activa: { ...A, portal: 'principal' }, organizaciones: [A], sin_organizaciones: false });
+        (await import('../portal')).fijarPortal('principal');
         await router.push('/acceso/principal');
-        expect(router.currentRoute.value.name).not.toBe('login-portal'); // su propia dirección → al tablero
+        expect(router.currentRoute.value.name).not.toBe('login-portal');
     });
 });
 

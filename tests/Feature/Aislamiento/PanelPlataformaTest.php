@@ -31,7 +31,7 @@ beforeEach(function () {
     $this->hugo = Usuario::factory()->create(['rol_id' => \App\Models\Rol::query()->where('organizacion_id', $this->orgA->id)->where('clave_sistema', PlantillasRoles::CONSULTA)->value('id')]);
     Membresia::query()->where('usuario_id', $this->hugo->id)->delete();
     $this->hugo->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmado_at' => now()])->save();
-    OperadorPlataforma::query()->create(['usuario_id' => $this->hugo->id, 'activo' => true]);
+    OperadorPlataforma::query()->create(['usuario_id' => $this->hugo->id, 'activo' => true, 'permisos' => \App\Support\Plataforma\PermisosPlataforma::todos()]);
 });
 
 function mt9En(Usuario $u, ?Organizacion $o = null): \Tests\TestCase

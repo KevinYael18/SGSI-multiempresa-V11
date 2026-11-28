@@ -46,7 +46,7 @@ beforeEach(function () {
     $this->hugo = Usuario::factory()->create(['rol_id' => $this->rolesA[PlantillasRoles::CONSULTA]->id]);
     Membresia::query()->where('usuario_id', $this->hugo->id)->delete();
     $this->hugo->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmado_at' => now()])->save();
-    OperadorPlataforma::query()->create(['usuario_id' => $this->hugo->id, 'activo' => true]);
+    OperadorPlataforma::query()->create(['usuario_id' => $this->hugo->id, 'activo' => true, 'permisos' => \App\Support\Plataforma\PermisosPlataforma::todos()]);
 
     $this->b = app(ContextoOrganizacion::class)->ejecutarEn($this->orgB, function () {
         $activo = Activo::factory()->create(['nombre' => MT9B_MARCA . ' servidor']);

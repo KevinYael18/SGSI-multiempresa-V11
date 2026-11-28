@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { cookieXsrf, portalActual } from '../portal';
 
 /**
  * Cliente Axios único para toda la SPA. Sanctum modo SPA (cookie + CSRF,
@@ -20,12 +21,16 @@ const http = axios.create({
  * PATCH/DELETE de una sesión. Se cachea la promesa para no repetir la
  * llamada si varias peticiones mutantes salen casi al mismo tiempo.
  */
-let csrfPromise = null;
+// Una por portal: cada portal tiene su propia sesión y su propia cookie XSRF.
+const csrfPorPortal = new Map();
 export function asegurarCookieCsrf() {
-    if (!csrfPromise) {
-        csrfPromise = http.get('/sanctum/csrf-cookie', { baseURL: import.meta.env.VITE_APP_URL || '' });
+    const portal = portalActual();
+    if (!csrfPorPortal.has(portal)) {
+        const promesa = http.get('/sanctum/csrf-cookie', { baseURL: import.meta.env.VITE_APP_URL || '' });
+        promesa.catch(() => csrfPorPortal.delete(portal));
+        csrfPorPortal.set(portal, promesa);
     }
-    return csrfPromise;
+    return csrfPorPortal.get(portal);
 }
 
 /**
@@ -40,6 +45,11 @@ export function fijarOrganizacionEsperada(uuid) {
 }
 
 http.interceptors.request.use(async (config) => {
+    // Multiempresa: el portal de ESTA pestaña elige su sesión (cookie propia) en el servidor.
+    const portal = portalActual();
+    config.headers = config.headers || {};
+    config.headers['X-SGSI-Portal'] = portal;
+    config.xsrfCookieName = cookieXsrf(portal);
     const metodosMutantes = ['post', 'put', 'patch', 'delete'];
     if (metodosMutantes.includes((config.method || '').toLowerCase())) {
         await asegurarCookieCsrf();

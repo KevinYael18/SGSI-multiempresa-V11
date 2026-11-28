@@ -3,7 +3,7 @@ import http from './http';
 /** Multiempresa F9b: accesos de soporte (operador y organización). */
 export default {
     // Operador
-    misAccesos: () => http.get('/v1/plataforma/accesos-soporte'),
+    misAccesos: (alcance) => http.get('/v1/plataforma/accesos-soporte', { params: alcance ? { alcance } : {} }),
     solicitar: (datos) => http.post('/v1/plataforma/accesos-soporte', datos),
     iniciar: (uuid) => http.post(`/v1/plataforma/accesos-soporte/${uuid}/iniciar`),
     finalizar: (uuid) => http.post(`/v1/plataforma/accesos-soporte/${uuid}/finalizar`),

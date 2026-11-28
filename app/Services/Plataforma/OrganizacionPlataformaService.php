@@ -50,6 +50,12 @@ final class OrganizacionPlataformaService
     /** @return array<string, mixed> */
     public function describir(Organizacion $o, bool $conAdministradores = false): array
     {
+        // Identidad pública (logo compacto y color) para reconocerla en el Centro de Control.
+        $marca = $this->contexto->ejecutarEn($o, function () {
+            $publica = app(\App\Services\Marca\MarcaService::class)->publica();
+
+            return ['logo' => $publica['logos']['compacto'] ?? null, 'color' => $publica['colores']['primario'] ?? null];
+        });
         $estadisticas = $this->contexto->ejecutarEn($o, fn () => [
             'miembros_activos' => Membresia::query()->where('organizacion_id', $o->id)->where('estado', EstadoMembresia::Activa->value)->count(),
             'activos' => Activo::query()->count(),
@@ -58,7 +64,10 @@ final class OrganizacionPlataformaService
             'archivos' => Evidencia::query()->count() + DocumentoVersion::query()->count(),
             'bytes' => (int) Evidencia::query()->sum('tamano_bytes') + (int) DocumentoVersion::query()->sum('tamano_bytes'),
             'tokens_ia_hoy' => (int) IaRegistroUso::query()->where('created_at', '>=', now()->startOfDay())->sum(DB::raw('tokens_entrada + tokens_salida')),
+            'modulos_activos' => count(app(\App\Services\Organizacion\ModuloService::class)->activos()),
         ]);
+        // Última actividad registrada en su bitácora (solo la fecha).
+        $ultima = $this->contexto->ejecutarEn($o, fn () => ActivityLog::query()->max('created_at'));
 
         return array_filter([
             'uuid' => $o->uuid,
@@ -71,6 +80,9 @@ final class OrganizacionPlataformaService
             'motivo_estado' => $o->motivo_estado,
             'principal' => $o->slug === 'principal',
             'creada_en' => $o->created_at?->toIso8601String(),
+            'ultima_actividad' => $ultima ? \Illuminate\Support\Carbon::parse($ultima)->toIso8601String() : null,
+            'logo' => $marca['logo'],
+            'color' => $marca['color'],
             'estadisticas' => $estadisticas,
             'administradores' => $conAdministradores ? $this->administradores($o) : null,
         ], fn ($v) => $v !== null);
@@ -172,10 +184,16 @@ final class OrganizacionPlataformaService
     }
 
     /** Bitácora de plataforma (organizacion_id NULL): solo metadatos del evento. */
-    public function bitacora(int $porPagina): \Illuminate\Pagination\LengthAwarePaginator
+    public function bitacora(int $porPagina, array $filtros = []): \Illuminate\Pagination\LengthAwarePaginator
     {
-        return $this->contexto->comoPlataforma(fn () => ActivityLog::query()->with('usuario:id,nombre')
-            ->whereNull('organizacion_id')->latest('id')->paginate($porPagina));
+        return $this->contexto->comoPlataforma(fn () => ActivityLog::query()->with('usuario:id,uuid,nombre')
+            ->whereNull('organizacion_id')
+            ->when($filtros['evento'] ?? null, fn ($q, $e) => $q->where('cambios->evento', $e))
+            ->when($filtros['organizacion'] ?? null, fn ($q, $o) => $q->where('cambios->organizacion', $o))
+            ->when($filtros['operador'] ?? null, fn ($q, $u) => $q->whereHas('usuario', fn ($w) => $w->where('uuid', $u)))
+            ->when($filtros['desde'] ?? null, fn ($q, $d) => $q->where('created_at', '>=', \Illuminate\Support\Carbon::parse($d)->startOfDay()))
+            ->when($filtros['hasta'] ?? null, fn ($q, $h) => $q->where('created_at', '<=', \Illuminate\Support\Carbon::parse($h)->endOfDay()))
+            ->latest('id')->paginate($porPagina));
     }
 
     /** Evento en la plataforma (metadatos) y en la organización (diseño §25: ámbito plataforma y organización). */

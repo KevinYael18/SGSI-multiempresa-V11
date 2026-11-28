@@ -1,7 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useOrganizacionStore } from '../stores/organizacion';
-import { portalActual } from '../portal';
+import { fijarPortal, portalActual } from '../portal';
+import { enOrganizacion } from '../contextoTrabajo';
 
 const routes = [
     // Multiempresa: /login lleva al portal de acceso de la última organización usada
@@ -111,11 +112,19 @@ const routes = [
     { path: '/invitacion', name: 'invitacion', component: () => import('../views/auth/InvitacionView.vue'), meta: { publico: true, sinRedireccion: true } },
     // Multiempresa F1: elegir la organización activa (o aviso «sin organizaciones»).
     // Multiempresa F9a: panel del operador de plataforma (sin organización).
+    // Centro de Control: interfaz propia del equipo de la plataforma (no es el SGSI de una organización).
     {
         path: '/plataforma',
-        name: 'plataforma',
-        component: () => import('../views/plataforma/PlataformaView.vue'),
+        component: () => import('../components/plataforma/CentroControlLayout.vue'),
         meta: { requiereAuth: true, sinOrganizacion: true, soloOperador: true },
+        children: [
+            { path: '', name: 'plataforma', component: () => import('../views/plataforma/ResumenView.vue') },
+            { path: 'organizaciones', name: 'plataforma.organizaciones', component: () => import('../views/plataforma/PlataformaView.vue') },
+            { path: 'invitaciones', name: 'plataforma.invitaciones', component: () => import('../views/plataforma/InvitacionesView.vue') },
+            { path: 'operadores', name: 'plataforma.operadores', component: () => import('../views/plataforma/OperadoresView.vue'), meta: { permisoPlataforma: 'operadores.gestionar' } },
+            { path: 'soporte', name: 'plataforma.soporte', component: () => import('../views/plataforma/SoporteView.vue'), meta: { permisoPlataforma: 'soporte.gestionar' } },
+            { path: 'bitacora', name: 'plataforma.bitacora', component: () => import('../views/plataforma/BitacoraPlataformaView.vue'), meta: { permisoPlataforma: 'bitacora.ver' } },
+        ],
     },
     // Requiere sesión, pero no una organización ya elegida.
     {
@@ -151,6 +160,16 @@ const router = createRouter({
 router.beforeEach(async (to) => {
     const auth = useAuthStore();
 
+    // Multiempresa: abrir el portal de OTRA organización en esta pestaña cambia su sesión
+    // (cada portal tiene la suya): recarga completa para no mezclar datos en memoria.
+    if (to.name === 'login-portal' && typeof to.params.portal === 'string' && to.params.portal !== portalActual()) {
+        fijarPortal(to.params.portal);
+        if (typeof window !== 'undefined' && auth.listo) {
+            window.location.assign(to.fullPath);
+            return false;
+        }
+    }
+
     if (!auth.listo) {
         await auth.resolverSesion();
     }
@@ -176,9 +195,17 @@ router.beforeEach(async (to) => {
     // Multiempresa F2 (P-7): su rol exige 2FA y no la tiene → solo «Mi perfil» (enrolamiento).
     // F9a: el panel de plataforma solo para operadores; un operador sin organizaciones va a él.
     if (to.meta.soloOperador) {
-        return auth.esOperador ? true : { name: 'dashboard' };
+        if (!auth.esOperador) return { name: 'dashboard' };
+        if (to.meta.permisoPlataforma && !auth.puedePlataforma(to.meta.permisoPlataforma)) return { name: 'plataforma' };
+        return true;
     }
     if (auth.esOperador && organizacion.sinOrganizaciones) {
+        return { name: 'plataforma' };
+    }
+    // Centro de Control: es la pantalla inicial del operador; al SGSI de su organización
+    // se entra de forma explícita («Ir a mi organización») o con un acceso de soporte vigente.
+    if (auth.esOperador && to.meta.requiereAuth && !enOrganizacion() && !organizacion.soporte
+        && !['perfil', 'asistente-inicial', 'seleccionar-organizacion'].includes(to.name)) {
         return { name: 'plataforma' };
     }
     // Con la 2FA pendiente, «Mi perfil» es la ÚNICA pantalla y nada más redirige

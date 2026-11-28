@@ -86,6 +86,12 @@ Route::prefix('v1')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/contexto/organizacion', [\App\Http\Controllers\Api\V1\ContextoOrganizacionController::class, 'cambiar'])
                 ->middleware('throttle:30,1');
+            // Centro de Control: un operador nuevo (sin organización) activa aquí su 2FA, requisito
+            // del panel. Siempre sobre la propia cuenta y con su contraseña (ConfirmarPasswordRequest).
+            Route::middleware('throttle:perfil-2fa')->group(function () {
+                Route::post('/perfil/2fa', [DosFactoresController::class, 'activar']);
+                Route::post('/perfil/2fa/confirmar', [DosFactoresController::class, 'confirmar']);
+            });
             // F2 (MT-05): aceptar una invitación (puede no tener aún organización activa).
             Route::post('/invitaciones/aceptar', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'aceptar'])->middleware('throttle:30,1');
             // F6 (ARC-01): foto de perfil privada; la propia siempre (incluso sin organización
@@ -97,31 +103,51 @@ Route::prefix('v1')->group(function () {
         // Multiempresa F2 (ADR-04): plataforma. Solo operadores activos con 2FA; sin
         // organización activa y sin Gate::before organizacional.
         Route::prefix('plataforma')->middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\EsOperadorPlataforma::class, 'throttle:60,1'])->group(function () {
-            Route::post('/usuarios/{uuid}/suspender', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'suspender'])->whereUuid('uuid');
-            Route::post('/usuarios/{uuid}/reactivar', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'reactivar'])->whereUuid('uuid');
-            // F9a (diseño §30): organizaciones, estado, estadísticas agregadas, primer administrador y bitácora.
-            Route::get('/organizaciones', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'index']);
-            Route::post('/organizaciones', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'store']);
-            Route::get('/organizaciones/{uuid}', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'show'])->whereUuid('uuid');
-            Route::post('/organizaciones/{uuid}/{accion}', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'cambiarEstado'])
-                ->whereUuid('uuid')->whereIn('accion', ['activar', 'suspender', 'desactivar']);
-            Route::patch('/organizaciones/{uuid}/portal', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'cambiarPortal'])->whereUuid('uuid');
-            Route::post('/organizaciones/{uuid}/administradores', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'invitarAdministrador'])->whereUuid('uuid');
-            Route::get('/bitacora', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'bitacora']);
+            // Centro de Control: cada acción exige además el permiso explícito del operador.
+            $P = fn (string $permiso) => \App\Http\Middleware\PermisoPlataforma::class . ':' . $permiso;
+            $OP = \App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class;
+            $CC = \App\Http\Controllers\Api\V1\Plataforma\CentroControlController::class;
+            $SOP = \App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class;
+            $permisos = \App\Support\Plataforma\PermisosPlataforma::class;
+
+            Route::post('/usuarios/{uuid}/suspender', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'suspender'])->whereUuid('uuid')->middleware($P($permisos::CUENTAS));
+            Route::post('/usuarios/{uuid}/reactivar', [\App\Http\Controllers\Api\V1\Plataforma\UsuarioPlataformaController::class, 'reactivar'])->whereUuid('uuid')->middleware($P($permisos::CUENTAS));
+            // Consulta (todo operador activo con 2FA): resumen global, organizaciones e invitaciones.
+            Route::get('/resumen', [$CC, 'resumen']);
+            Route::get('/organizaciones', [$OP, 'index']);
+            Route::get('/organizaciones/{uuid}', [$OP, 'show'])->whereUuid('uuid');
+            Route::get('/invitaciones', [$CC, 'invitaciones']);
+            // F9a (diseño §30): alta, estado, dirección, primer administrador y bitácora.
+            Route::post('/organizaciones', [$OP, 'store'])->middleware($P($permisos::CREAR_ORGANIZACIONES));
+            Route::post('/organizaciones/{uuid}/{accion}', [$OP, 'cambiarEstado'])
+                ->whereUuid('uuid')->whereIn('accion', ['activar', 'suspender', 'desactivar'])->middleware($P($permisos::ESTADO_ORGANIZACIONES));
+            Route::patch('/organizaciones/{uuid}/portal', [$OP, 'cambiarPortal'])->whereUuid('uuid')->middleware($P($permisos::CONFIGURAR_ORGANIZACIONES));
+            Route::post('/organizaciones/{uuid}/administradores', [$OP, 'invitarAdministrador'])->whereUuid('uuid')->middleware($P($permisos::INVITACIONES));
+            Route::post('/invitaciones/{uuid}/reenviar', [$CC, 'reenviarInvitacion'])->whereUuid('uuid')->middleware($P($permisos::INVITACIONES));
+            Route::post('/invitaciones/{uuid}/cancelar', [$CC, 'cancelarInvitacion'])->whereUuid('uuid')->middleware($P($permisos::INVITACIONES));
+            Route::get('/bitacora', [$OP, 'bitacora'])->middleware($P($permisos::BITACORA));
             // App Android de cada organización: la publica SOLO la plataforma.
-            Route::get('/organizaciones/{uuid}/app-android', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'appAndroid'])->whereUuid('uuid');
-            Route::post('/organizaciones/{uuid}/app-android', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'publicarAppAndroid'])->whereUuid('uuid')->middleware('throttle:10,1');
+            Route::get('/organizaciones/{uuid}/app-android', [$OP, 'appAndroid'])->whereUuid('uuid');
+            Route::post('/organizaciones/{uuid}/app-android', [$OP, 'publicarAppAndroid'])->whereUuid('uuid')->middleware(['throttle:10,1', $P($permisos::CONFIGURAR_ORGANIZACIONES)]);
             // Módulos de cada organización: los decide SOLO la plataforma.
-            Route::get('/organizaciones/{uuid}/modulos', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'modulos'])->whereUuid('uuid');
-            Route::get('/organizaciones/{uuid}/modulos/{clave}/impacto', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'impactoModulo'])->whereUuid('uuid');
-            Route::patch('/organizaciones/{uuid}/modulos/{clave}', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'cambiarModulo'])->whereUuid('uuid');
-            // F9b (diseño §30.1): accesos de soporte del operador.
-            Route::get('/accesos-soporte', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'index']);
-            Route::post('/accesos-soporte', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'store']);
-            Route::post('/accesos-soporte/{uuid}/iniciar', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'iniciar'])->whereUuid('uuid');
-            Route::post('/accesos-soporte/{uuid}/finalizar', [\App\Http\Controllers\Api\V1\Plataforma\AccesoSoportePlataformaController::class, 'finalizar'])->whereUuid('uuid');
-            Route::get('/recuperaciones-2fa', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'index']);
-            Route::post('/recuperaciones-2fa/{uuid}/ejecutar', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'ejecutar'])->whereUuid('uuid');
+            Route::get('/organizaciones/{uuid}/modulos', [$OP, 'modulos'])->whereUuid('uuid');
+            Route::get('/organizaciones/{uuid}/modulos/{clave}/impacto', [$OP, 'impactoModulo'])->whereUuid('uuid');
+            Route::patch('/organizaciones/{uuid}/modulos/{clave}', [$OP, 'cambiarModulo'])->whereUuid('uuid')->middleware($P($permisos::CONFIGURAR_ORGANIZACIONES));
+            // F9b (diseño §30.1): accesos de soporte (los aprueba la organización).
+            Route::get('/accesos-soporte', [$SOP, 'index'])->middleware($P($permisos::SOPORTE));
+            Route::post('/accesos-soporte', [$SOP, 'store'])->middleware($P($permisos::SOPORTE));
+            Route::post('/accesos-soporte/{uuid}/iniciar', [$SOP, 'iniciar'])->whereUuid('uuid')->middleware($P($permisos::SOPORTE));
+            Route::post('/accesos-soporte/{uuid}/finalizar', [$SOP, 'finalizar'])->whereUuid('uuid')->middleware($P($permisos::SOPORTE));
+            Route::get('/recuperaciones-2fa', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'index'])->middleware($P($permisos::CUENTAS));
+            Route::post('/recuperaciones-2fa/{uuid}/ejecutar', [\App\Http\Controllers\Api\V1\Plataforma\RecuperacionDosFactoresPlataformaController::class, 'ejecutar'])->whereUuid('uuid')->middleware($P($permisos::CUENTAS));
+            // Operadores de plataforma: alta PRIVADA y permisos (nunca por invitación de organización).
+            Route::middleware($P($permisos::OPERADORES))->group(function () use ($CC) {
+                Route::get('/operadores', [$CC, 'operadores']);
+                Route::post('/operadores', [$CC, 'crearOperador'])->middleware('throttle:10,1');
+                Route::put('/operadores/{uuid}/permisos', [$CC, 'permisosOperador'])->whereUuid('uuid');
+                Route::post('/operadores/{uuid}/habilitar', [$CC, 'habilitarOperador'])->whereUuid('uuid');
+                Route::post('/operadores/{uuid}/deshabilitar', [$CC, 'deshabilitarOperador'])->whereUuid('uuid');
+            });
         });
 
         // AsegurarCuentaActiva: una cuenta suspendida pierde el acceso en su
@@ -167,8 +193,6 @@ Route::prefix('v1')->group(function () {
         Route::put('/perfil/password', [PerfilController::class, 'cambiarPassword'])->middleware('throttle:perfil-password');
         // Verificación en dos pasos de la cuenta propia.
         Route::middleware('throttle:perfil-2fa')->group(function () {
-            Route::post('/perfil/2fa', [DosFactoresController::class, 'activar']);
-            Route::post('/perfil/2fa/confirmar', [DosFactoresController::class, 'confirmar']);
             Route::post('/perfil/2fa/codigos-recuperacion', [DosFactoresController::class, 'regenerarCodigos']);
             Route::post('/perfil/2fa/desactivar', [DosFactoresController::class, 'desactivar']);
         });

@@ -16,9 +16,25 @@ class OperadorPlataforma extends Model
 {
     protected $table = 'operadores_plataforma';
 
-    protected $fillable = ['usuario_id', 'activo', 'creado_por', 'desactivado_en', 'desactivado_por'];
+    protected $fillable = ['usuario_id', 'activo', 'permisos', 'creado_por', 'desactivado_en', 'desactivado_por'];
 
-    protected $casts = ['activo' => 'boolean', 'desactivado_en' => 'datetime'];
+    protected $casts = ['activo' => 'boolean', 'permisos' => 'array', 'desactivado_en' => 'datetime'];
+
+    /** Permisos del Centro de Control (catálogo PermisosPlataforma). Sin lista = ninguno. */
+    public function permisos(): array
+    {
+        return \App\Support\Plataforma\PermisosPlataforma::normalizar((array) ($this->permisos ?? []));
+    }
+
+    public function tienePermiso(string $permiso): bool
+    {
+        return $this->activo && in_array($permiso, $this->permisos(), true);
+    }
+
+    public function creador(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'creado_por');
+    }
 
     public function usuario(): BelongsTo
     {

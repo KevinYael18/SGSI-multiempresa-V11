@@ -20,9 +20,13 @@ class AccesoSoportePlataformaController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        // Centro de Control: ?alcance=equipo muestra las del equipo (con el mismo permiso de soporte);
+        // por defecto, las propias. Cada operador solo inicia o finaliza las suyas (servicio).
+        $equipo = $request->query('alcance') === 'equipo';
+
         return response()->json(['data' => AccesoSoporte::query()->with(['organizacion', 'solicitante', 'aprobador'])
-            ->where('solicitado_por', $request->user()->id)->latest('id')->limit(50)->get()
-            ->map(fn (AccesoSoporte $a) => $this->servicio->describir($a))->values()]);
+            ->when(!$equipo, fn ($q) => $q->where('solicitado_por', $request->user()->id))->latest('id')->limit(100)->get()
+            ->map(fn (AccesoSoporte $a) => $this->servicio->describir($a) + ['propio' => (int) $a->solicitado_por === (int) $request->user()->id])->values()]);
     }
 
     public function store(Request $request): JsonResponse

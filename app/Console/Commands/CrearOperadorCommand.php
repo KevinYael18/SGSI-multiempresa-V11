@@ -39,7 +39,12 @@ class CrearOperadorCommand extends Command
         }
 
         $operador = OperadorPlataforma::query()->firstOrNew(['usuario_id' => $usuario->id]);
-        $operador->forceFill(['activo' => true, 'desactivado_en' => null, 'desactivado_por' => null])->save();
+        // Alta desde la consola del servidor (arranque del equipo): todos los permisos del Centro de
+        // Control. Una reactivación conserva los permisos que ya tenía.
+        $operador->forceFill([
+            'activo' => true, 'desactivado_en' => null, 'desactivado_por' => null,
+            'permisos' => $operador->exists && $operador->permisos !== null ? $operador->permisos : \App\Support\Plataforma\PermisosPlataforma::todos(),
+        ])->save();
         Bitacora::registrar('operadores_plataforma', $operador->id, null, 'create', [
             'evento' => 'operador_plataforma_activado', 'usuario_id' => $usuario->id, 'origen' => 'consola',
         ]);

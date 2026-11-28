@@ -139,6 +139,11 @@ class InvitacionService
         Bitacora::registrar('organizaciones', (int) $invitacion->organizacion_id, $usuario->id, 'update', [
             'evento' => 'invitacion_aceptada', 'invitacion' => $invitacion->uuid, 'membresia_reactivada' => $existente !== null,
         ]);
+        // Centro de Control: la incorporación del administrador de una organización también
+        // consta en la bitácora de plataforma (solo metadatos: ni correo ni datos de la cuenta).
+        if ($invitacion->rol?->clave_sistema === \App\Support\Roles\PlantillasRoles::ADMINISTRADOR) {
+            app(\App\Services\Plataforma\BitacoraPlataforma::class)->organizacion($invitacion->organizacion, $usuario->id, 'invitacion_aceptada');
+        }
 
         return $membresia;
     }

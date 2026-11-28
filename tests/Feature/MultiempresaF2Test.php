@@ -58,7 +58,7 @@ beforeEach(function () {
     $this->hugo = mt2Usuario('hugo@demo.test', $this->rolesA[PlantillasRoles::CONSULTA]);
     Membresia::query()->where('usuario_id', $this->hugo->id)->delete(); // el operador no tiene membresías
     $this->hugo->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmado_at' => now()])->save();
-    OperadorPlataforma::query()->create(['usuario_id' => $this->hugo->id, 'activo' => true]);
+    OperadorPlataforma::query()->create(['usuario_id' => $this->hugo->id, 'activo' => true, 'permisos' => \App\Support\Plataforma\PermisosPlataforma::todos()]);
 });
 
 function mt2Organizacion(string $nombre, string $estado = 'activa'): Organizacion
