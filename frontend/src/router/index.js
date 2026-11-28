@@ -220,4 +220,29 @@ router.beforeEach(async (to) => {
     return true;
 });
 
+// Tras una actualización del servidor, una pestaña abierta con la versión anterior pide
+// archivos de pantallas que ya no existen (p. ej. el asistente de IA) y la vista no carga.
+// Se recarga UNA vez la página en la ruta pedida para tomar la versión nueva.
+const CLAVE_RECARGA = 'sgsi_recarga_por_version';
+export function manejarErrorDeCarga(error, destino) {
+    const mensaje = String(error?.message || error || '');
+    const esArchivoDeVersionAnterior = /dynamically imported module|Importing a module script failed|Failed to fetch|ChunkLoadError|Unable to preload CSS/i.test(mensaje);
+    if (!esArchivoDeVersionAnterior || typeof window === 'undefined') return;
+    try {
+        if (sessionStorage.getItem(CLAVE_RECARGA) === destino?.fullPath) return; // ya se intentó: no entrar en bucle
+        sessionStorage.setItem(CLAVE_RECARGA, destino?.fullPath || '/');
+    } catch {
+        return;
+    }
+    window.location.assign(destino?.fullPath || '/');
+}
+router.onError(manejarErrorDeCarga);
+router.afterEach(() => {
+    try {
+        sessionStorage.removeItem(CLAVE_RECARGA);
+    } catch {
+        // sin almacenamiento: nada que limpiar
+    }
+});
+
 export default router;

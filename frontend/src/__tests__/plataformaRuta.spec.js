@@ -106,3 +106,21 @@ describe('dirección de otra organización con una sesión abierta', () => {
         expect(router.currentRoute.value.name).not.toBe('login-portal'); // su propia dirección → al tablero
     });
 });
+
+describe('recuperación tras una actualización del servidor', () => {
+    it('si una pantalla no carga por ser de la versión anterior, recarga una sola vez (sin bucle)', async () => {
+        const { manejarErrorDeCarga } = await import('../router');
+        const asignar = vi.fn();
+        const original = window.location;
+        delete window.location;
+        window.location = { ...original, assign: asignar };
+        sessionStorage.clear();
+        const error = new TypeError('Failed to fetch dynamically imported module: /assets/AsistenteView-viejo.js');
+        manejarErrorDeCarga(error, { fullPath: '/asistente' });
+        manejarErrorDeCarga(error, { fullPath: '/asistente' });
+        manejarErrorDeCarga(new Error('otro error cualquiera'), { fullPath: '/activos' });
+        expect(asignar).toHaveBeenCalledTimes(1);
+        expect(asignar).toHaveBeenCalledWith('/asistente');
+        window.location = original;
+    });
+});
