@@ -11,7 +11,7 @@
             v-model="email"
             type="email"
             label="Correo institucional"
-            placeholder="usuario@uptex.edu.mx"
+            placeholder="nombre@organizacion.com"
             icono="correo"
             autocomplete="email"
             requerido

@@ -136,6 +136,29 @@ final class OrganizacionPlataformaService
         });
     }
 
+    /**
+     * Cambia la dirección de acceso (/acceso/{portal}). La de la instalación es fija
+     * («principal»). Los enlaces y apps anteriores dejan de abrir esta organización.
+     */
+    public function cambiarPortal(Organizacion $organizacion, string $portal, Usuario $operador): Organizacion
+    {
+        $portal = mb_strtolower(trim($portal));
+        if ($organizacion->slug === \App\Support\Organizacion\PortalOrganizacion::INSTALACION) {
+            throw ValidationException::withMessages(['portal' => 'La dirección de la organización de la instalación es fija (/acceso/principal).']);
+        }
+        if (!preg_match('/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])$/', $portal) || in_array($portal, ['principal', 'plataforma', 'login', 'api'], true)) {
+            throw ValidationException::withMessages(['portal' => 'Usa de 2 a 40 letras minúsculas, números o guiones (sin espacios ni acentos).']);
+        }
+        if (Organizacion::query()->where('slug', $portal)->whereKeyNot($organizacion->id)->exists()) {
+            throw ValidationException::withMessages(['portal' => 'Esa dirección ya la usa otra organización.']);
+        }
+        $anterior = $organizacion->slug;
+        $organizacion->forceFill(['slug' => $portal])->save();
+        $this->registrar($organizacion, $operador, 'portal_cambiado', ['antes' => $anterior, 'despues' => $portal]);
+
+        return $organizacion->refresh();
+    }
+
     /** Primera membresía de administrador (por invitación). Solo si la organización no tiene uno activo. */
     public function invitarPrimerAdministrador(Organizacion $organizacion, string $email, Usuario $operador): void
     {

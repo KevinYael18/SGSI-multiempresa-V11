@@ -56,6 +56,13 @@ class OrganizacionPlataformaController extends Controller
         return response()->json(['data' => $this->servicio->describir($organizacion)]);
     }
 
+    public function cambiarPortal(Request $request, string $uuid): JsonResponse
+    {
+        $datos = $request->validate(['portal' => ['required', 'string', 'max:40']]);
+
+        return response()->json(['data' => $this->servicio->describir($this->servicio->cambiarPortal($this->buscar($uuid), $datos['portal'], $request->user()))]);
+    }
+
     public function invitarAdministrador(Request $request, string $uuid): JsonResponse
     {
         $datos = $request->validate(['email' => ['required', 'email', 'max:150']]);

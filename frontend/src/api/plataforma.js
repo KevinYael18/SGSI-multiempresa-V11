@@ -6,6 +6,7 @@ export default {
     organizacion: (uuid) => http.get(`/v1/plataforma/organizaciones/${uuid}`),
     crear: (datos) => http.post('/v1/plataforma/organizaciones', datos),
     cambiarEstado: (uuid, accion, motivo) => http.post(`/v1/plataforma/organizaciones/${uuid}/${accion}`, { motivo }),
+    cambiarPortal: (uuid, portal) => http.patch(`/v1/plataforma/organizaciones/${uuid}/portal`, { portal }),
     invitarAdministrador: (uuid, email) => http.post(`/v1/plataforma/organizaciones/${uuid}/administradores`, { email }),
     bitacora: (page = 1) => http.get('/v1/plataforma/bitacora', { params: { page } }),
     // App Android de cada organización (la publica SOLO la plataforma).

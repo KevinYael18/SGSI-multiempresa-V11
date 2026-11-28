@@ -157,6 +157,10 @@ router.beforeEach(async (to) => {
 
     if (to.meta.publico) {
         if (auth.autenticado && (to.name === 'login' || to.name === 'login-portal')) {
+            // Multiempresa: la dirección de OTRA organización con una sesión abierta muestra
+            // su inicio de sesión con el aviso «ya tienes una sesión en…» (no la organización actual).
+            const portalSesion = useOrganizacionStore().activa?.portal ?? (auth.esOperador ? 'principal' : null);
+            if (to.name === 'login-portal' && to.params.portal !== portalSesion) return true;
             return { name: 'dashboard' };
         }
         return true;

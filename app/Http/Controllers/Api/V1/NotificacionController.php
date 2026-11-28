@@ -49,7 +49,9 @@ class NotificacionController extends Controller
         $contexto = app(\App\Support\ContextoOrganizacion::class);
         $activa = $contexto->id();
 
-        $resumen = $usuario->membresiasOperables()->map(fn (\App\Models\Membresia $m) => [
+        // Con portal, la sesión es de UNA organización: solo cuenta la suya (independencia).
+        $portal = \App\Support\Organizacion\PortalOrganizacion::deSesion($request);
+        $resumen = $usuario->membresiasOperables()->filter(fn ($m) => $portal === null || (int) $m->organizacion_id === $portal)->map(fn (\App\Models\Membresia $m) => [
             'organizacion' => $m->organizacion->uuid,
             'nombre' => $m->organizacion->nombre_corto ?: $m->organizacion->nombre,
             'activa' => (int) $m->organizacion_id === $activa,

@@ -23,7 +23,11 @@
           <AppBadge :tono="tonoEstado(o.estado)">{{ etiquetaEstado(o.estado) }}</AppBadge>
           <small v-if="o.principal" class="org__principal">Instalación</small>
         </div>
-        <p class="org__motivo">Acceso: <a :href="o.portal" target="_blank" rel="noopener">{{ origen }}{{ o.portal }}</a></p>
+        <div class="org__acceso">
+          <span class="org__acceso-url" :title="origen + o.portal">{{ origen }}{{ o.portal }}</span>
+          <button type="button" class="org__mini" @click="copiar(origen + o.portal)">Copiar</button>
+          <button v-if="!o.principal" type="button" class="org__mini" @click="abrirPortal(o)">Cambiar</button>
+        </div>
         <p v-if="o.motivo_estado" class="org__motivo">Motivo: {{ o.motivo_estado }}</p>
         <dl class="org__cifras">
           <div v-for="(etq, clave) in CIFRAS" :key="clave"><dt>{{ etq }}</dt><dd>{{ formatear(clave, o.estadisticas?.[clave]) }}</dd></div>
@@ -70,6 +74,18 @@
         <li v-if="!bitacora.length" class="plat__vacio">Sin eventos.</li>
       </ul>
     </section>
+
+    <AppModal :abierto="portalEdit.abierto" :titulo="`Dirección de acceso: ${portalEdit.org?.nombre ?? ''}`" @cerrar="portalEdit.abierto = false">
+      <form class="plat__form" @submit.prevent="guardarPortal">
+        <AppInput v-model="portalEdit.valor" label="Dirección" requerido :error="portalEdit.error"
+                  :ayuda="`Quedará así: ${origen}/acceso/${portalEdit.valor || '…'}  (minúsculas, números y guiones)`" />
+        <p class="plat__nota"><strong>Importante:</strong> la dirección anterior dejará de funcionar. Avisa a sus usuarios y, si ya tienen la app Android, genera y publica una nueva versión.</p>
+      </form>
+      <template #footer>
+        <AppButton variante="fantasma" @click="portalEdit.abierto = false">Cancelar</AppButton>
+        <AppButton :cargando="portalEdit.enviando" @click="guardarPortal">Guardar</AppButton>
+      </template>
+    </AppModal>
 
     <AppModal :abierto="app.abierto" :titulo="`App Android: ${app.org?.nombre ?? ''}`" @cerrar="app.abierto = false">
       <p class="plat__nota" v-if="app.actual?.disponible">
@@ -200,6 +216,32 @@ const motivo = reactive({ abierto: false, org: null, accion: '', texto: '', erro
 const admins = reactive({ abierto: false, org: null, lista: [], email: '', error: '', enviando: false });
 const accesos = ref([]);
 const modulosDe = ref(null); // organización cuyos módulos se editan (solo la plataforma)
+const portalEdit = reactive({ abierto: false, org: null, valor: '', error: '', enviando: false });
+function abrirPortal(org) {
+    Object.assign(portalEdit, { abierto: true, org, valor: org.slug, error: '' });
+}
+async function guardarPortal() {
+    portalEdit.enviando = true;
+    portalEdit.error = '';
+    try {
+        await plataformaApi.cambiarPortal(portalEdit.org.uuid, portalEdit.valor);
+        portalEdit.abierto = false;
+        toast.exito('Dirección de acceso actualizada.');
+        await cargar();
+    } catch (e) {
+        portalEdit.error = errorDe(e, 'portal') || mensajeDe(e);
+    } finally {
+        portalEdit.enviando = false;
+    }
+}
+async function copiar(texto) {
+    try {
+        await navigator.clipboard.writeText(texto);
+        toast.exito('Dirección copiada. Ábrela en otro navegador o en una ventana de incógnito si ya tienes una sesión abierta.');
+    } catch {
+        toast.error('No se pudo copiar; selecciona la dirección y cópiala manualmente.');
+    }
+}
 const app = reactive({ abierto: false, org: null, actual: null, version: '', archivo: null, error: '', enviando: false });
 
 async function abrirApp(org) {
@@ -399,6 +441,10 @@ onMounted(cargar);
 .plat__bitacora ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .plat__bitacora li { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm, 14px); border-bottom: 1px solid var(--border, #e3e7e4); padding-bottom: 6px; }
 .plat__bitacora time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.org__acceso { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--text-sm, 14px); }
+.org__acceso-url { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; color: var(--text-muted); font-family: var(--font-mono, monospace); font-size: 12px; }
+.org__mini { border: 1px solid var(--border, #d6dbd8); background: transparent; color: inherit; border-radius: 8px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
+.org__mini:hover { border-color: var(--c-primary); color: var(--c-primary); }
 .plat__pasos { margin: 0 0 var(--space-3, 12px); padding-left: 1.2em; display: grid; gap: 6px; font-size: var(--text-sm, 14px); }
 .plat__pasos code { overflow-wrap: anywhere; }
 .plat__soporte-cabecera { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }

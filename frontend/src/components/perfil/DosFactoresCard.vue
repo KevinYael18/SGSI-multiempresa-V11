@@ -181,7 +181,7 @@ function descargarCodigos() {
     const url = URL.createObjectURL(new Blob([contenido], { type: 'text/plain;charset=utf-8' }));
     const enlace = document.createElement('a');
     enlace.href = url;
-    enlace.download = 'sgsi-uptex-codigos-recuperacion.txt';
+    enlace.download = `${(organizacion.nombreCorto || 'sgsi').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-codigos-recuperacion.txt`;
     enlace.click();
     URL.revokeObjectURL(url);
 }

@@ -34,15 +34,27 @@
         <AppIcon :name="ui.tema === 'light' ? 'luna' : 'sol'" :size="20" />
       </button>
 
-      <form class="login__form" @submit.prevent="entrar">
+      <!-- Multiempresa: se abrió la dirección de OTRA organización con una sesión ya abierta. -->
+      <div v-if="sesionEnOtra" class="login__form login__otra-sesion" role="alert">
+        <div class="login__encabezado">
+          <span class="login__insignia"><AppIcon name="info" :size="14" grosor="2.2" />Sesión abierta</span>
+          <h2>Ya tienes una sesión en {{ sesionEnOtra }}</h2>
+          <p>Cada organización es independiente. Para entrar a <strong>{{ organizacionStore.nombreCorto }}</strong> cierra primero la sesión actual,
+            o usa otro navegador o una ventana de incógnito para tener las dos abiertas.</p>
+        </div>
+        <AppButton style="width:100%" icono="salir" :cargando="cerrando" @click="cerrarYEntrar">Cerrar sesión y entrar a {{ organizacionStore.nombreCorto }}</AppButton>
+        <AppButton style="width:100%" variante="secundaria" @click="volverASesion">Volver a {{ sesionEnOtra }}</AppButton>
+      </div>
+
+      <form v-else class="login__form" @submit.prevent="entrar">
         <div class="login__encabezado">
           <span class="login__insignia"><AppIcon name="candado" :size="14" grosor="2.2" />Acceso seguro</span>
           <h2>Iniciar sesión</h2>
-          <p>Ingresa con tu cuenta institucional para continuar.</p>
+          <p>Ingresa con tu cuenta de {{ organizacion.nombreCorto }} para continuar.</p>
         </div>
 
         <template v-if="paso === 'credenciales'">
-          <AppInput v-model="email" type="email" label="Correo institucional" placeholder="usuario@uptex.edu.mx" icono="correo" autocomplete="username" requerido autofocus />
+          <AppInput v-model="email" type="email" label="Correo electrónico" placeholder="nombre@organizacion.com" icono="correo" autocomplete="username" requerido autofocus />
           <AppInput v-model="password" type="password" label="Contraseña" placeholder="••••••••••••" icono="candado" autocomplete="current-password" requerido />
         </template>
         <template v-else>
@@ -120,9 +132,28 @@ const router = useRouter();
 const route = useRoute();
 
 // Multiempresa: /acceso/{organización}. Este portal fija la marca y SOLO admite a sus miembros.
-const portal = fijarPortal(typeof route.params.portal === 'string' ? route.params.portal : undefined);
+const portalPedido = typeof route.params.portal === 'string' ? route.params.portal : undefined;
 const organizacionStore = useOrganizacionStore();
+// ¿Hay una sesión abierta en OTRA organización? (el router deja pasar para avisar)
+const sesionEnOtra = ref(auth.autenticado ? (organizacionStore.activa?.nombre_corto || organizacionStore.activa?.nombre || 'otra organización') : '');
+// El portal recordado solo cambia cuando de verdad se va a entrar por él.
+const portal = sesionEnOtra.value ? portalPedido : fijarPortal(portalPedido);
+const cerrando = ref(false);
 onMounted(() => organizacionStore.cargarPublica(portal));
+
+async function cerrarYEntrar() {
+    cerrando.value = true;
+    try {
+        await auth.cerrarSesion();
+    } finally {
+        fijarPortal(portalPedido);
+        // Recarga completa: no queda en memoria nada de la organización anterior.
+        window.location.assign(`/acceso/${portalPedido}`);
+    }
+}
+function volverASesion() {
+    window.location.assign('/'); // recarga con la marca y los datos de la sesión actual
+}
 
 // Paso del login: 'credenciales' (correo + contraseña) o 'codigo' (2FA).
 const paso = ref('credenciales');
@@ -268,6 +299,7 @@ function celdaPatron(n) {
 .login__encabezado h2 { margin: 14px 0 6px; font-size: clamp(1.5rem, 1.2rem + 1vw, 1.85rem); font-weight: 700; }
 .login__encabezado p { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 
+.login__otra-sesion { display: grid; gap: var(--space-3, 12px); }
 .login__error {
     display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md);
     background: var(--c-risk-soft); color: var(--c-risk); border: 1px solid color-mix(in srgb, var(--c-risk) 30%, transparent);

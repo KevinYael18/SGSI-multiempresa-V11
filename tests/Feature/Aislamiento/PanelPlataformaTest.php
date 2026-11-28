@@ -98,3 +98,16 @@ it('una organización desactivada se puede reactivar sin perder datos; un motivo
     mt9En($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/activar", ['motivo' => 'Contrato renovado por un año'])->assertOk()->assertJsonPath('data.estado', 'activa');
     expect((string) mt9En($this->elena, $this->orgC)->getJson('/api/v1/activos')->assertOk()->getContent())->toContain(MT9_MARCA);
 });
+
+it('el operador cambia la dirección de acceso de una organización (no la de la instalación) y se valida', function () {
+    mt9En($this->hugo)->patchJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/portal", ['portal' => 'clinica'])
+        ->assertOk()->assertJsonPath('data.portal', '/acceso/clinica');
+    $this->getJson('/api/v1/organizacion/publica?portal=clinica')->assertOk()->assertJsonPath('data.portal', 'clinica');
+    $this->getJson('/api/v1/organizacion/publica?portal=clinica-demo')->assertNotFound();
+
+    foreach (['Con Espacios', 'á', 'x', 'principal'] as $malo) {
+        mt9En($this->hugo)->patchJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/portal", ['portal' => $malo])->assertErrorDeValidacion('portal');
+    }
+    mt9En($this->hugo)->patchJson("/api/v1/plataforma/organizaciones/{$this->orgA->uuid}/portal", ['portal' => 'otra'])->assertErrorDeValidacion('portal');
+    mt9En($this->elena, $this->orgC)->patchJson("/api/v1/plataforma/organizaciones/{$this->orgC->uuid}/portal", ['portal' => 'mia'])->assertForbidden();
+});

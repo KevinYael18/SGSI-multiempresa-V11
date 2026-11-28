@@ -173,6 +173,7 @@ class SelectorOrganizacion
     /** @return array{uuid: string, nombre: string, nombre_corto: ?string} */
     private function describir(Organizacion $organizacion): array
     {
-        return ['uuid' => $organizacion->uuid, 'nombre' => $organizacion->nombre, 'nombre_corto' => $organizacion->nombre_corto];
+        return ['uuid' => $organizacion->uuid, 'nombre' => $organizacion->nombre, 'nombre_corto' => $organizacion->nombre_corto,
+            'portal' => $organizacion->slug]; // dirección de acceso: /acceso/{portal}
     }
 }

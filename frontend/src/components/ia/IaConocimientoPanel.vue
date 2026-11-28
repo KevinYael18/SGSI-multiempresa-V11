@@ -2,7 +2,7 @@
   <div class="ia-kb">
     <AppCard titulo="Agregar documento autorizado" icono="libro" subtitulo="Políticas, procedimientos y documentación técnica que el asistente puede consultar y citar">
       <form class="ia-kb__form" @submit.prevent="cargar">
-        <AppInput v-model="nuevo.titulo" label="Título" requerido maxlength="200" placeholder="Ej. Política de control de acceso UPTex" />
+        <AppInput v-model="nuevo.titulo" label="Título" requerido maxlength="200" placeholder="Ej. Política de control de acceso" />
         <AppSelect v-model="nuevo.categoria" label="Categoría" requerido :opciones="CATEGORIAS" placeholder="Seleccione…" />
         <AppInput v-model="nuevo.descripcion" label="Descripción (opcional)" maxlength="500" />
         <label class="ia-kb__archivo">

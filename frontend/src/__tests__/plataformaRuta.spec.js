@@ -87,3 +87,22 @@ describe('portal de acceso por organización', () => {
         expect(fijarPortal('../../malo')).toBe('principal');
     });
 });
+
+describe('dirección de otra organización con una sesión abierta', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        localStorage.clear();
+    });
+
+    it('muestra el inicio de sesión de esa organización (aviso), no el tablero de la actual', async () => {
+        const auth = useAuthStore();
+        auth.usuario = { nombre: 'Kevin', rol_clave: 'administrador_organizacion' };
+        auth.listo = true;
+        useOrganizacionStore().aplicarSesion({ organizacion_activa: { ...A, portal: 'principal' }, organizaciones: [A], sin_organizaciones: false });
+
+        await router.push('/acceso/ept');
+        expect(router.currentRoute.value.name).toBe('login-portal');
+        await router.push('/acceso/principal');
+        expect(router.currentRoute.value.name).not.toBe('login-portal'); // su propia dirección → al tablero
+    });
+});

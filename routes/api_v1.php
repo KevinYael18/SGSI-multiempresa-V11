@@ -105,6 +105,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/organizaciones/{uuid}', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'show'])->whereUuid('uuid');
             Route::post('/organizaciones/{uuid}/{accion}', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'cambiarEstado'])
                 ->whereUuid('uuid')->whereIn('accion', ['activar', 'suspender', 'desactivar']);
+            Route::patch('/organizaciones/{uuid}/portal', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'cambiarPortal'])->whereUuid('uuid');
             Route::post('/organizaciones/{uuid}/administradores', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'invitarAdministrador'])->whereUuid('uuid');
             Route::get('/bitacora', [\App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class, 'bitacora']);
             // App Android de cada organización: la publica SOLO la plataforma.
