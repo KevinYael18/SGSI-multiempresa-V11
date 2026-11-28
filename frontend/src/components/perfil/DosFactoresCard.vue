@@ -45,7 +45,7 @@
       </ul>
       <div class="dos-factores__acciones">
         <AppButton variante="secundaria" icono="descargar" @click="descargarCodigos">Descargar .txt</AppButton>
-        <AppButton icono="check" @click="reiniciar">Ya los guardé</AppButton>
+        <AppButton icono="check" @click="terminarCodigos">{{ continuarTrasActivar ? 'Ya los guardé, continuar' : 'Ya los guardé' }}</AppButton>
       </div>
     </div>
 
@@ -63,8 +63,13 @@
 <script setup>
 import { useOrganizacionStore } from '../../stores/organizacion';
 import { useAuthStore } from '../../stores/auth';
+import { useRouter } from 'vue-router';
 const organizacion = useOrganizacionStore();
 const auth = useAuthStore();
+const router = useRouter();
+// La 2FA era OBLIGATORIA (enrolamiento): al guardar los códigos se continúa solo
+// (al asistente inicial de una organización nueva o al tablero).
+const continuarTrasActivar = ref(false);
 import { computed, ref } from 'vue';
 import perfilApi from '../../api/perfil';
 import { useToastStore } from '../../stores/toast';
@@ -101,6 +106,14 @@ const secretoAgrupado = computed(() =>
 function mensajeDe(e) {
     const detalle = Object.values(e?.details ?? {})[0];
     return (Array.isArray(detalle) ? detalle[0] : detalle) || e?.message || 'No se pudo completar la acción.';
+}
+
+function terminarCodigos() {
+    reiniciar();
+    if (continuarTrasActivar.value) {
+        continuarTrasActivar.value = false;
+        router.push('/'); // el router decide: asistente inicial pendiente → asistente; si no → tablero
+    }
 }
 
 function reiniciar() {
@@ -158,7 +171,9 @@ function continuarConPassword() {
 
 function confirmar() {
     return ejecutar(async () => {
+        const eraObligatoria = auth.dosFactoresRequerido;
         const { data } = await perfilApi.confirmarDosFactores(codigo.value.trim());
+        continuarTrasActivar.value = eraObligatoria;
         codigos.value = data.data.codigos_recuperacion;
         configuracion.value = { qr: '', secreto: '' };
         codigo.value = '';
