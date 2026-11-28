@@ -29,7 +29,13 @@ jobs:
       - name: Versión de PHP de la imagen
         run: docker run --rm --entrypoint php sgsi-ci -v
       - name: Pruebas backend (Pest) con MySQL desechable
-        run: scripts/pruebas/backend-aislado.sh sgsi-ci
+        shell: bash  # -eo pipefail: un fallo de la suite no queda oculto por tee
+        run: scripts/pruebas/backend-aislado.sh sgsi-ci 2>&1 | tee pest.log
+      - name: Pruebas que fallaron (anotaciones)
+        if: failure()
+        shell: bash
+        run: |
+          grep -E "FAILED|Tests:|Failed asserting|Exception" pest.log | head -25 | sed -E 's/\x1b\[[0-9;]*m//g' | while IFS= read -r linea; do echo "::error title=Pest::${linea}"; done
 
   # Multiempresa F10: toda la suite con el detector de consultas (INT-02 = 0) y las
   # pruebas de aislamiento (API-01, SOP-08, IA, archivos…). Falla si hay consultas sospechosas.
