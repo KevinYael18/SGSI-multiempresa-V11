@@ -64,6 +64,16 @@ class MarcaService
         return $this->organizaciones->actual()->slug === \App\Support\Organizacion\PortalOrganizacion::INSTALACION;
     }
 
+    private function sitioWeb(?string $valor): string
+    {
+        $valor = trim((string) $valor);
+        if ($valor !== '' && !preg_match('#^https?://#i', $valor) && preg_match('/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i', $valor)) {
+            $valor = 'https://' . $valor;
+        }
+
+        return filter_var($valor, FILTER_VALIDATE_URL) && preg_match('#^https?://#i', $valor) ? $valor : '';
+    }
+
     public function activa(): ?MarcaOrganizacion
     {
         $orgId = $this->organizaciones->actual()->id;
@@ -440,7 +450,8 @@ class MarcaService
             // CID (adjunto en línea) cuando hay acceso al mensaje; si no, URL pública absoluta.
             'logo_ruta' => $rutaLogo ?? (is_file(resource_path('images/correo/logo-uptex.png')) && $activa === null && $instalacion ? resource_path('images/correo/logo-uptex.png') : null),
             'logo_url' => $rutaLogo ? rtrim((string) config('app.url'), '/') . '/api/v1/organizacion/marca/logo/correo?v=' . rawurlencode($this->versionPublica()) . '&org=' . rawurlencode($this->organizaciones->actual()->uuid) : null,
-            'sitio_web' => $org->sitio_web ?: config('sgsi.correo.sitio_web'),
+            // El sitio de respaldo (INSTITUCION_SITIO_WEB) es solo de la instalación; y solo si es una dirección web.
+            'sitio_web' => $this->sitioWeb($org->sitio_web ?: ($instalacion ? (string) config('sgsi.correo.sitio_web') : '')),
             'pie' => $this->organizaciones->preferencia('correo_pie'),
         ];
     }

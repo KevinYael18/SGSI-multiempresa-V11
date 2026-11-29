@@ -75,7 +75,7 @@
             .boton-tabla { width: 100% !important; }
             .boton-celda { width: 100% !important; }
             .boton-enlace { display: block !important; min-width: 0 !important; width: auto !important; box-sizing: border-box !important; padding-left: 12px !important; padding-right: 12px !important; font-size: 14px !important; letter-spacing: 0.6px !important; }
-            .dato-col { display: block !important; width: 100% !important; }
+            .dato-col { display: block !important; width: 100% !important; box-sizing: border-box !important; }
         }
     </style>
 </head>

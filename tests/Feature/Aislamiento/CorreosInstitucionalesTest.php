@@ -70,3 +70,10 @@ it('el contenido dinámico se escapa (no se puede inyectar HTML en el correo)', 
     [, $html] = ccCorreo(fn () => new IncidenteReportadoNotification($incidente), $this->ana);
     expect($html)->not->toContain('<script>alert(1)</script>')->toContain('&lt;script&gt;');
 });
+
+it('el sitio web de respaldo de la instalación no aparece en el correo de otra organización', function () {
+    config(['sgsi.correo.sitio_web' => 'https://instalacion.example']);
+    $this->orgB->forceFill(['sitio_web' => null])->save();
+    [, $html] = ccCorreo(fn () => new InvitacionOrganizacionNotification(str_repeat('a', 80), 'Clínica Horizonte', 'Consulta'), new AnonymousNotifiable());
+    expect($html)->not->toContain('instalacion.example');
+});
