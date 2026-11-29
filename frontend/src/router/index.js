@@ -180,7 +180,10 @@ router.beforeEach(async (to) => {
             // su inicio de sesión con el aviso «ya tienes una sesión en…» (no la organización actual).
             const portalSesion = useOrganizacionStore().activa?.portal ?? (auth.esOperador ? 'principal' : null);
             if (to.name === 'login-portal' && to.params.portal !== portalSesion) return true;
-            return { name: 'dashboard' };
+            // Enlace de un correo (/acceso/{portal}?redirect=/riesgos) con la sesión ya abierta:
+            // directo a esa pantalla (solo rutas internas: nunca «//dominio» ni URLs absolutas).
+            const destino = typeof to.query.redirect === 'string' && /^\/(?!\/)/.test(to.query.redirect) ? to.query.redirect : null;
+            return destino || { name: 'dashboard' };
         }
         return true;
     }

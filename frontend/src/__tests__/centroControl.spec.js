@@ -96,3 +96,23 @@ describe('sesión independiente por pestaña y portal', () => {
         expect(fijarPortal('Con Espacios')).toBe('principal');
     });
 });
+
+describe('enlaces de los correos', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        sessionStorage.clear();
+        localStorage.clear();
+    });
+
+    it('con la sesión abierta, /acceso/{portal}?redirect= lleva directo a la pantalla (solo rutas internas)', async () => {
+        const auth = useAuthStore();
+        auth.usuario = { nombre: 'Ana', rol_clave: 'responsable_sgsi', es_operador_plataforma: false, permisos_plataforma: [] };
+        auth.listo = true;
+        useOrganizacionStore().aplicarSesion({ organizacion_activa: MATRIZ, organizaciones: [MATRIZ], requiere_seleccion_organizacion: false, sin_organizaciones: false });
+        fijarPortal('principal');
+        await router.push('/acceso/principal?redirect=/riesgos');
+        expect(router.currentRoute.value.name).toBe('riesgos.lista');
+        await router.push('/acceso/principal?redirect=//sitio-malicioso.test');
+        expect(router.currentRoute.value.name).toBe('dashboard');
+    });
+});

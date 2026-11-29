@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Support\Correo\CorreoInstitucional;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -18,9 +19,9 @@ use Illuminate\Notifications\Notification;
  * excepción llega al controlador y el usuario recibe un error real en lugar
  * de un "correo enviado" falso.
  *
- * Plantillas: resources/views/emails/restablecer-password.blade.php (HTML,
- * tablas + estilos en línea para Gmail/Outlook/móviles) y
- * resources/views/emails/restablecer-password-texto.blade.php (texto plano).
+ * Formato: el correo institucional común (CorreoInstitucional →
+ * resources/views/emails/institucional[-texto].blade.php), con la marca de la
+ * organización del portal desde el que se pidió.
  */
 class RestablecerPasswordNotification extends Notification
 {
@@ -58,29 +59,34 @@ class RestablecerPasswordNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $minutos = (int) config('auth.passwords.' . config('auth.defaults.passwords', 'users') . '.expire', 60);
+        $vigencia = self::describirVigencia($minutos);
         // La marca es SIEMPRE la de la organización del portal, aunque el correo se arme después.
         $organizacion = $this->organizacionId !== null ? \App\Models\Organizacion::query()->find($this->organizacionId) : null;
+        $correo = CorreoInstitucional::nuevo($organizacion);
         $marca = $organizacion !== null
             ? app(\App\Support\ContextoOrganizacion::class)->ejecutarEn($organizacion, fn () => app(\App\Services\Marca\MarcaService::class)->paraCorreo())
             : app(\App\Services\Marca\MarcaService::class)->paraCorreo();
+        $sistema = $marca['nombre_corto'];
 
-        return (new MailMessage())
-            ->subject('Restablece tu contraseña · ' . $marca['nombre_corto'])
-            ->view(
-                [
-                    'html' => 'emails.restablecer-password',
-                    'text' => 'emails.restablecer-password-texto',
-                ],
-                [
-                    'nombre' => (string) ($notifiable->nombre ?? ''),
-                    'correo' => (string) $notifiable->getEmailForPasswordReset(),
-                    'url' => $this->urlRestablecimiento($notifiable),
-                    'vigencia' => self::describirVigencia($minutos),
-                    'solicitadoEn' => now()->locale('es')->translatedFormat('j \d\e F \d\e Y, H:i') . ' h',
-                    'institucion' => (string) $marca['nombre'],
-                    'sitioWeb' => (string) ($marca['sitio_web'] ?? ''),
-                ]
-            );
+        return $correo
+            ->asunto("Restablece tu contraseña · {$sistema}")
+            ->categoria('Seguridad de tu cuenta')
+            ->titulo('Restablecimiento de contraseña')
+            ->previa("Usa el enlace seguro para crear una nueva contraseña de {$sistema}. Es válido durante {$vigencia} y solo funciona una vez.")
+            ->saludo((string) ($notifiable->nombre ?? ''))
+            ->parrafo("Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en **{$sistema}**.")
+            ->parrafo('Para continuar, presiona el siguiente botón. Se abrirá una página segura del sistema en la que podrás establecer tu nueva contraseña.')
+            ->boton('Restablecer mi contraseña', $this->urlRestablecimiento($notifiable))
+            ->dato('Vigencia del enlace', "{$vigencia} · un solo uso")
+            ->dato('Cuenta', (string) $notifiable->getEmailForPasswordReset())
+            ->nota("Después de {$vigencia}, o en cuanto lo utilices, el enlace dejará de funcionar y tendrás que solicitar uno nuevo. Solicitud recibida el "
+                . now()->locale('es')->translatedFormat('j \d\e F \d\e Y, H:i') . ' h.')
+            ->aviso('¿No solicitaste este cambio?', [
+                'Ignora este mensaje: tu contraseña actual seguirá funcionando y nadie podrá cambiarla sin este enlace. Si recibes solicitudes que no reconoces, avisa al Responsable del SGSI o al área de Tecnologías de la Información de tu organización.',
+                "**Importante:** nadie de {$marca['nombre']} te pedirá tu contraseña por correo electrónico, teléfono ni mensaje. Nunca la compartas.",
+            ])
+            ->confidencialidad('Este mensaje y su contenido son confidenciales y están dirigidos exclusivamente a la persona titular de la cuenta indicada. Si lo recibiste por error, elimínalo y no compartas el enlace.')
+            ->mail();
     }
 
     /** "60 minutos" -> "1 hora"; "90" -> "90 minutos"; "1440" -> "24 horas". */

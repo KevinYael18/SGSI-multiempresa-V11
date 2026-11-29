@@ -21,7 +21,9 @@ beforeEach(function () {
 it('el correo de riesgo crítico enlaza al listado de riesgos', function () {
     $correo = (new RiesgoCriticoNotification(Riesgo::factory()->create()))->toMail($this->usuario);
 
-    expect($correo->actionUrl)->toBe(rtrim((string) config('app.url'), '/') . '/riesgos');
+    // Entra por el portal de su organización (si la hay) y abre el listado de riesgos.
+    expect($correo->actionUrl)->toStartWith(rtrim((string) config('app.url'), '/'))
+        ->and(urldecode($correo->actionUrl))->toEndWith('/riesgos');
 });
 
 it('el correo de acción vencida enlaza al listado de acciones correctivas', function () {
@@ -36,5 +38,6 @@ it('el correo de acción vencida enlaza al listado de acciones correctivas', fun
 
     $correo = (new AccionCorrectivaVencidaNotification($accion))->toMail($this->usuario);
 
-    expect($correo->actionUrl)->toBe(rtrim((string) config('app.url'), '/') . '/acciones-correctivas');
+    expect($correo->actionUrl)->toStartWith(rtrim((string) config('app.url'), '/'))
+        ->and(urldecode($correo->actionUrl))->toEndWith('/acciones-correctivas');
 });

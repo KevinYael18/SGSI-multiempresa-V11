@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Support\Correo\CorreoInstitucional;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -39,15 +40,21 @@ class AccesoOperadorNotification extends Notification
         $minutos = (int) config('auth.passwords.' . config('auth.defaults.passwords', 'users') . '.expire', 60);
         $acceso = rtrim((string) config('app.url'), '/') . '/acceso/' . rawurlencode($this->portal);
 
-        return (new MailMessage())
-            ->subject("Tu acceso al Centro de Control · {$this->organizacion}")
-            ->greeting('Hola ' . ($notifiable->nombre ?? ''))
-            ->line("Te dieron acceso como **operador de plataforma** de {$this->organizacion}.")
-            ->line('1. Crea tu contraseña con el botón de abajo.')
-            ->line("2. Inicia sesión en {$acceso}")
-            ->line('3. Activa la verificación en dos pasos (te la pedirá el sistema) y entrarás al Centro de Control.')
-            ->action('Crear mi contraseña', $this->url($notifiable))
-            ->line("El enlace vence en {$minutos} minutos. Si vence, pide a otro operador que use «Reenviar acceso».")
-            ->line('Si no esperabas este correo, ignóralo: sin la contraseña nadie puede entrar con tu cuenta.');
+        return CorreoInstitucional::nuevo()
+            ->asunto("Tu acceso al Centro de Control · {$this->organizacion}")
+            ->categoria('Centro de Control')
+            ->titulo('Bienvenida como operador de plataforma')
+            ->previa('Crea tu contraseña para entrar al Centro de Control.')
+            ->saludo((string) ($notifiable->nombre ?? ''))
+            ->parrafo("Te dieron acceso como **operador de plataforma** de {$this->organizacion}.")
+            ->parrafo('**1.** Crea tu contraseña con el botón de abajo.')
+            ->parrafo("**2.** Inicia sesión en {$acceso}")
+            ->parrafo('**3.** Activa la verificación en dos pasos (te la pedirá el sistema) y entrarás al Centro de Control.')
+            ->boton('Crear mi contraseña', $this->url($notifiable))
+            ->dato('Vigencia del enlace', RestablecerPasswordNotification::describirVigencia($minutos) . ' · un solo uso')
+            ->dato('Cuenta', (string) $notifiable->getEmailForPasswordReset())
+            ->nota('Si el enlace vence, pide a otro operador que use «Reenviar acceso».')
+            ->aviso('¿No esperabas este correo?', ['Ignóralo: sin la contraseña nadie puede entrar con tu cuenta.'], 'info')
+            ->mail();
     }
 }

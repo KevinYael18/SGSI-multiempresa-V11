@@ -70,7 +70,8 @@ function mt2fToken(Usuario $u, string $ruta): string
     $token = null;
     Notification::assertSentTo($u, RecuperacionDosFactoresNotification::class, function ($n) use ($u, $ruta, &$token) {
         $correo = $n->toMail($u);
-        $texto = implode(' ', array_merge([$correo->actionUrl ?? ''], $correo->introLines, $correo->outroLines));
+        $texto = implode(' ', array_merge([$correo->actionUrl ?? ''], $correo->introLines, $correo->outroLines))
+            . ' ' . json_encode($correo->viewData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); // formato institucional
         if (preg_match('#recuperar-2fa/' . $ruta . '\?token=([a-f0-9]{64})#', $texto, $m)) {
             $token = $m[1];
         }

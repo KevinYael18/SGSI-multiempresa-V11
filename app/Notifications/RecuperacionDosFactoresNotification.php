@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Support\Correo\CorreoInstitucional;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -38,20 +39,26 @@ class RecuperacionDosFactoresNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $nombre = app(\App\Services\Marca\MarcaService::class)->paraCorreo()['nombre_corto'] ?? 'SGSI';
-        $mensaje = (new MailMessage())->greeting('Hola, ' . $notifiable->nombre);
+        $correo = CorreoInstitucional::nuevo()->categoria('Seguridad de tu cuenta')->saludo((string) ($notifiable->nombre ?? ''));
 
         return match ($this->tipo) {
-            self::CONFIRMAR => $mensaje->subject("Confirma la recuperación de tu verificación en dos pasos · {$nombre}")
-                ->line('Recibimos una solicitud para recuperar el acceso a tu cuenta sin tu app de verificación en dos pasos.')
-                ->action('Confirmar la solicitud', $this->url('confirmar', (string) $this->tokenConfirmacion))
-                ->line('Si no fuiste tú, cancela la solicitud con este enlace: ' . $this->url('cancelar', (string) $this->tokenCancelacion))
-                ->line('Por seguridad, después de confirmarla habrá una espera de 24 horas y un administrador deberá validarla.'),
-            self::AVISO => $mensaje->subject("Tu verificación en dos pasos se desactivará en 24 horas · {$nombre}")
-                ->line('Confirmaste la solicitud. Dentro de 24 horas, y tras la validación de un administrador, un operador de la plataforma desactivará tu verificación en dos pasos.')
-                ->line('Si no fuiste tú, cancélala ahora: ' . $this->url('cancelar', (string) $this->tokenCancelacion)),
-            default => $mensaje->subject("Se desactivó tu verificación en dos pasos · {$nombre}")
-                ->line('Tu verificación en dos pasos se desactivó. En tu próximo inicio de sesión deberás configurarla de nuevo si tu rol la exige.')
-                ->line('Si no reconoces esta acción, comunícate de inmediato con el administrador de tu organización.'),
+            self::CONFIRMAR => $correo->asunto("Confirma la recuperación de tu verificación en dos pasos · {$nombre}")
+                ->titulo('Confirma la recuperación de tu verificación en dos pasos')
+                ->parrafo('Recibimos una solicitud para recuperar el acceso a tu cuenta sin tu app de verificación en dos pasos.')
+                ->parrafo('Por seguridad, después de confirmarla habrá una espera de 24 horas y un administrador deberá validarla.')
+                ->boton('Confirmar la solicitud', $this->url('confirmar', (string) $this->tokenConfirmacion))
+                ->aviso('¿No fuiste tú?', ['Cancela la solicitud con este enlace: ' . $this->url('cancelar', (string) $this->tokenCancelacion)], 'peligro')
+                ->mail(),
+            self::AVISO => $correo->asunto("Tu verificación en dos pasos se desactivará en 24 horas · {$nombre}")
+                ->titulo('Tu verificación en dos pasos se desactivará en 24 horas')
+                ->parrafo('Confirmaste la solicitud. Dentro de 24 horas, y tras la validación de un administrador, un operador de la plataforma desactivará tu verificación en dos pasos.')
+                ->aviso('¿No fuiste tú?', ['Cancélala ahora: ' . $this->url('cancelar', (string) $this->tokenCancelacion)], 'peligro')
+                ->mail(),
+            default => $correo->asunto("Se desactivó tu verificación en dos pasos · {$nombre}")
+                ->titulo('Se desactivó tu verificación en dos pasos')
+                ->parrafo('Tu verificación en dos pasos se desactivó. En tu próximo inicio de sesión deberás configurarla de nuevo si tu rol la exige.')
+                ->aviso('¿No reconoces esta acción?', ['Comunícate de inmediato con el administrador de tu organización.'], 'peligro')
+                ->mail(),
         };
     }
 }

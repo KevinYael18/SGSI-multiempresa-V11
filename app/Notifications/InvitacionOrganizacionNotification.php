@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Support\Correo\CorreoInstitucional;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -26,10 +27,19 @@ class InvitacionOrganizacionNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage())
-            ->subject("Invitación a {$this->organizacion}")
-            ->line("Te invitaron a colaborar en {$this->organizacion} con el rol «{$this->rol}».")
-            ->action('Ver la invitación', $this->url())
-            ->line('La invitación vence en 7 días. Si no la esperabas, ignora este correo.');
+        return CorreoInstitucional::nuevo()
+            ->asunto("Invitación a {$this->organizacion}")
+            ->categoria('Invitación')
+            ->titulo("Te invitaron a {$this->organizacion}")
+            ->previa("Te invitaron a colaborar en {$this->organizacion} con el rol «{$this->rol}».")
+            ->saludo(null)
+            ->parrafo("Te invitaron a colaborar en **{$this->organizacion}** con el rol **«{$this->rol}»** en su Sistema de Gestión de Seguridad de la Información.")
+            ->parrafo('Presiona el botón para ver la invitación. Si aún no tienes cuenta, la crearás en ese momento; si ya tienes una, inicia sesión para aceptarla.')
+            ->boton('Ver la invitación', $this->url())
+            ->dato('Organización', $this->organizacion)
+            ->dato('Rol', $this->rol)
+            ->nota('La invitación vence en 7 días y solo la puede usar la persona a la que se envió. Si te llega una nueva, usa siempre la más reciente.')
+            ->aviso('¿No la esperabas?', ['Ignora este correo: sin aceptar la invitación no se crea ninguna cuenta ni se comparte información.'], 'info')
+            ->mail();
     }
 }

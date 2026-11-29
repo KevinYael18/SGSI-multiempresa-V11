@@ -7,6 +7,7 @@ namespace App\Notifications;
 use App\Models\Incidente;
 use App\Notifications\Channels\BaseDatosSgsiChannel;
 use App\Notifications\Channels\WebPushChannel;
+use App\Support\Correo\CorreoInstitucional;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -39,8 +40,16 @@ class IncidenteReportadoNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage())
-            ->subject(\App\Support\Marca\NombreMarca::corto() . ' — Nuevo incidente reportado')
-            ->line("Se reportó un nuevo incidente: {$this->incidente->titulo}");
+        return CorreoInstitucional::nuevo()
+            ->asunto(\App\Support\Marca\NombreMarca::corto() . ' — Nuevo incidente reportado')
+            ->categoria('Aviso del SGSI · Incidentes')
+            ->titulo('Nuevo incidente reportado')
+            ->previa("Se reportó un incidente sobre un activo bajo tu responsabilidad: {$this->incidente->titulo}")
+            ->saludo((string) ($notifiable->nombre ?? ''))
+            ->parrafo("Se reportó un nuevo incidente sobre un activo bajo tu responsabilidad: **{$this->incidente->titulo}**.")
+            ->parrafo('Revísalo para evaluar su impacto y dar seguimiento a su atención.')
+            ->boton('Ver el incidente', CorreoInstitucional::enlace('/incidentes/' . $this->incidente->uuid))
+            ->dato('Incidente', (string) $this->incidente->titulo)
+            ->mail();
     }
 }

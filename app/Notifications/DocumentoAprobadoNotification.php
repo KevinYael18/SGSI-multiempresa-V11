@@ -7,6 +7,7 @@ namespace App\Notifications;
 use App\Models\Documento;
 use App\Notifications\Channels\BaseDatosSgsiChannel;
 use App\Notifications\Channels\WebPushChannel;
+use App\Support\Correo\CorreoInstitucional;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -38,8 +39,16 @@ class DocumentoAprobadoNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage())
-            ->subject(\App\Support\Marca\NombreMarca::corto() . ' — Documento aprobado')
-            ->line("El documento \"{$this->documento->titulo}\" fue aprobado.");
+        return CorreoInstitucional::nuevo()
+            ->asunto(\App\Support\Marca\NombreMarca::corto() . ' — Documento aprobado')
+            ->categoria('Aviso del SGSI · Documentos')
+            ->titulo('Documento aprobado')
+            ->previa("El documento «{$this->documento->titulo}» fue aprobado y está listo para publicarse.")
+            ->saludo((string) ($notifiable->nombre ?? ''))
+            ->parrafo("El documento **«{$this->documento->titulo}»** fue aprobado y está listo para publicarse.")
+            ->boton('Ver el documento', CorreoInstitucional::enlace('/documentos/' . $this->documento->uuid))
+            ->dato('Documento', (string) $this->documento->titulo)
+            ->dato('Estado', 'Aprobado')
+            ->mail();
     }
 }

@@ -7,6 +7,7 @@ namespace App\Notifications;
 use App\Models\DocumentoVersion;
 use App\Notifications\Channels\BaseDatosSgsiChannel;
 use App\Notifications\Channels\WebPushChannel;
+use App\Support\Correo\CorreoInstitucional;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -39,8 +40,18 @@ class NuevaVersionNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage())
-            ->subject(\App\Support\Marca\NombreMarca::corto() . ' — Nueva versión de documento pendiente de revisión')
-            ->line("Hay una nueva versión (v{$this->version->numero_version}) pendiente de revisión.");
+        $documento = $this->version->documento;
+
+        return CorreoInstitucional::nuevo()
+            ->asunto(\App\Support\Marca\NombreMarca::corto() . ' — Nueva versión de documento pendiente de revisión')
+            ->categoria('Aviso del SGSI · Documentos')
+            ->titulo('Nueva versión pendiente de revisión')
+            ->previa("Hay una nueva versión (v{$this->version->numero_version}) pendiente de revisión.")
+            ->saludo((string) ($notifiable->nombre ?? ''))
+            ->parrafo('Hay una nueva versión ' . ($documento ? "del documento **«{$documento->titulo}»** " : '') . "(**v{$this->version->numero_version}**) pendiente de revisión.")
+            ->boton('Revisar la versión', CorreoInstitucional::enlace($documento ? '/documentos/' . $documento->uuid : '/documentos'))
+            ->dato('Versión', 'v' . $this->version->numero_version)
+            ->dato('Estado', 'Pendiente de revisión')
+            ->mail();
     }
 }
