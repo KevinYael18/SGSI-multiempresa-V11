@@ -10,8 +10,16 @@
         :placeholder="placeholder"
         :required="requerido"
         :aria-invalid="error ? 'true' : undefined"
+        :autocapitalize="esCorreo ? 'none' : undefined"
+        :autocorrect="esCorreo ? 'off' : undefined"
+        :spellcheck="esCorreo ? false : undefined"
+        :inputmode="esCorreo ? 'email' : undefined"
         v-bind="$attrs"
-        @input="$emit('update:modelValue', $event.target.value)"
+        @input="emitir"
+        @change="emitir"
+        @blur="emitir"
+        @compositionend="emitir"
+        @paste="alPegar"
       />
       <button
         v-if="esPassword"
@@ -45,7 +53,28 @@ const props = defineProps({
     ayuda: { type: String, default: '' },
     icono: { type: String, default: '' }, // opcional: icono a la izquierda
 });
-defineEmits(['update:modelValue']);
+const emit = defineEmits(['update:modelValue']);
+
+// iPhone/iPad: el autorrelleno y las sugerencias del teclado a veces solo disparan
+// `change` (no `input`), y un correo copiado de Mail/Gmail/Contactos trae caracteres
+// invisibles de dirección de texto (U+202A…, U+2068…) que lo vuelven «inválido» o
+// «vacío». Se escucha todo evento que cambie el valor y el correo se limpia.
+const esCorreo = computed(() => props.type === 'email');
+const INVISIBLES = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+function emitir(evento) {
+    const campo = evento.target;
+    let valor = campo.value;
+    if (esCorreo.value) {
+        const limpio = valor.replace(INVISIBLES, '').trim();
+        if (limpio !== valor) campo.value = limpio;
+        valor = limpio;
+    }
+    if (valor !== String(props.modelValue ?? '')) emit('update:modelValue', valor);
+}
+// Al pegar, el valor nuevo está disponible tras el evento.
+function alPegar(evento) {
+    setTimeout(() => emitir(evento), 0);
+}
 
 // Solo presentación: permite ver/ocultar el texto de los campos de contraseña.
 const visible = ref(false);

@@ -77,7 +77,7 @@ it('un operador con permiso crea otro operador (cuenta nueva con enlace para cre
     expect($d['cuenta_nueva'])->toBeTrue()->and($d['data']['permisos'])->toBe([P::SOPORTE, P::BITACORA])->and($d['data']['dos_factores'])->toBeFalse();
 
     $jazmin = Usuario::query()->where('email', 'jazmin@jkj.test')->firstOrFail();
-    Notification::assertSentTo($jazmin, RestablecerPasswordNotification::class);
+    Notification::assertSentTo($jazmin, \App\Notifications\AccesoOperadorNotification::class);
     expect(Membresia::query()->where('usuario_id', $jazmin->id)->exists())->toBeFalse();
     // Sin 2FA aún no usa el Centro de Control.
     expect(cc($jazmin)->getJson('/api/v1/plataforma/resumen')->json('error.code'))->toBe('DOS_FACTORES_REQUERIDO');
@@ -172,4 +172,104 @@ it('la aceptación de la invitación del primer administrador consta en la bitá
     $log = (string) cc($this->hugo)->getJson('/api/v1/plataforma/bitacora?evento=invitacion_aceptada')->assertOk()->getContent();
     expect($log)->toContain('invitacion_aceptada')->toContain('Despacho Delta')->not->toContain('admin@delta.test');
     expect(cc($this->hugo)->getJson('/api/v1/plataforma/resumen')->json('data.invitaciones.aceptadas'))->toBe(1);
+});
+
+
+/** Token del último correo de invitación enviado a ese correo. */
+function ccToken(string $email): string
+{
+    $token = null;
+    Notification::assertSentOnDemand(InvitacionOrganizacionNotification::class, function ($n, $canales, $destino) use ($email, &$token) {
+        if (($destino->routes['mail'] ?? null) === $email) {
+            $token = urldecode(Str::after($n->url(), 'token='));
+        }
+
+        return true;
+    });
+
+    return (string) $token;
+}
+
+function ccOrgActiva(\Tests\TestCase $t): array
+{
+    $d = cc($t->hugo)->postJson('/api/v1/plataforma/organizaciones', ['nombre' => 'Despacho Delta'])->json('data');
+    cc($t->hugo)->postJson("/api/v1/plataforma/organizaciones/{$d['uuid']}/activar", ['motivo' => 'Alta aprobada por contrato'])->assertOk();
+
+    return $d;
+}
+
+it('una cuenta creada como operador (nunca usada) acepta la invitación creando su contraseña', function () {
+    cc($this->hugo)->postJson('/api/v1/plataforma/operadores', ['nombre' => 'Jazmín Ruiz', 'email' => 'jazmin@jkj.test', 'permisos' => [P::BITACORA]])->assertCreated();
+    $d = ccOrgActiva($this);
+    cc($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$d['uuid']}/administradores", ['email' => 'jazmin@jkj.test'])->assertStatus(202);
+    app('session')->driver()->flush();
+
+    $this->postJson('/api/v1/invitaciones/registrar', ['token' => ccToken('jazmin@jkj.test'), 'nombre' => 'Jazmín Ruiz', 'password' => 'ClaveSegura2026!'])->assertCreated();
+    $jazmin = Usuario::query()->where('email', 'jazmin@jkj.test')->firstOrFail();
+    expect(Usuario::query()->where('email', 'jazmin@jkj.test')->count())->toBe(1)
+        ->and(\Illuminate\Support\Facades\Hash::check('ClaveSegura2026!', $jazmin->password_hash))->toBeTrue()
+        ->and(Membresia::query()->where('usuario_id', $jazmin->id)->whereHas('organizacion', fn ($q) => $q->where('uuid', $d['uuid']))->exists())->toBeTrue();
+    // Ya aceptada: el mismo enlace lo dice con claridad.
+    expect($this->postJson('/api/v1/invitaciones/consultar', ['token' => ccToken('jazmin@jkj.test')])->assertStatus(422)->json('error.details.token.0'))->toContain('ya se aceptó');
+});
+
+it('una cuenta EN USO no se toma por invitación: debe iniciar sesión por el portal de la organización invitada y aceptar', function () {
+    $d = ccOrgActiva($this);
+    $this->elena->forceFill(['password_hash' => \Illuminate\Support\Facades\Hash::make('ClaveSegura2026!'), 'ultimo_acceso' => now(), 'two_factor_secret' => null, 'two_factor_confirmado_at' => null])->save();
+    cc($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$d['uuid']}/administradores", ['email' => $this->elena->email])->assertStatus(202);
+    $token = ccToken($this->elena->email);
+    app('session')->driver()->flush();
+
+    expect($this->postJson('/api/v1/invitaciones/registrar', ['token' => $token, 'nombre' => 'Otra', 'password' => 'OtraClave2026!x'])->assertStatus(422)->json('error.details.token.0'))->toContain('inicia sesión');
+    expect(\Illuminate\Support\Facades\Hash::check('ClaveSegura2026!', $this->elena->fresh()->password_hash))->toBeTrue();
+
+    // Invitada (aún sin membresía): el portal de la organización la admite para aceptar.
+    $portal = Organizacion::query()->where('uuid', $d['uuid'])->value('slug');
+    app('auth')->forgetGuards(); app('auth')->shouldUse('web'); // sin el actingAs de los pasos anteriores: inicio de sesión real
+    $this->withHeader('Referer', 'http://localhost')->postJson('/api/v1/login', ['email' => $this->elena->email, 'password' => 'ClaveSegura2026!', 'organizacion' => $portal])->assertOk();
+    $this->withHeader('Referer', 'http://localhost')->postJson('/api/v1/invitaciones/aceptar', ['token' => $token])->assertOk();
+    expect(Membresia::query()->where('usuario_id', $this->elena->id)->where('organizacion_id', Organizacion::query()->where('uuid', $d['uuid'])->value('id'))->exists())->toBeTrue();
+});
+
+it('sin invitación, el portal de otra organización sigue sin admitirla', function () {
+    $d = ccOrgActiva($this);
+    $this->elena->forceFill(['password_hash' => \Illuminate\Support\Facades\Hash::make('ClaveSegura2026!'), 'two_factor_secret' => null, 'two_factor_confirmado_at' => null])->save();
+    $portal = Organizacion::query()->where('uuid', $d['uuid'])->value('slug');
+    $this->withHeader('Referer', 'http://localhost')->postJson('/api/v1/login', ['email' => $this->elena->email, 'password' => 'ClaveSegura2026!', 'organizacion' => $portal])->assertUnauthorized();
+});
+
+it('un enlace reemplazado por un reenvío explica que hay uno más reciente', function () {
+    $d = ccOrgActiva($this);
+    cc($this->hugo)->postJson("/api/v1/plataforma/organizaciones/{$d['uuid']}/administradores", ['email' => 'nuevo@delta.test'])->assertStatus(202);
+    $viejo = ccToken('nuevo@delta.test');
+    $uuid = cc($this->hugo)->getJson('/api/v1/plataforma/invitaciones?estado=pendiente')->json('data.0.uuid');
+    cc($this->hugo)->postJson("/api/v1/plataforma/invitaciones/{$uuid}/reenviar")->assertStatus(202);
+    expect($this->postJson('/api/v1/invitaciones/consultar', ['token' => $viejo])->assertStatus(422)->json('error.details.token.0'))->toContain('más reciente');
+});
+
+it('un correo pegado con caracteres invisibles (iPhone) se reconoce igual', function () {
+    $sucio = "\u{202A}\u{2068}jazmin@jkj.test\u{2069}\u{202C} ";
+    cc($this->hugo)->postJson('/api/v1/plataforma/operadores', ['nombre' => 'Jazmín Ruiz', 'email' => $sucio, 'permisos' => [P::BITACORA]])->assertCreated();
+    expect(Usuario::query()->where('email', 'jazmin@jkj.test')->exists())->toBeTrue();
+});
+
+it('las peticiones normales no agotan el límite del inicio de sesión ni el de las acciones (contadores separados)', function () {
+    for ($i = 0; $i < 25; $i++) {
+        $this->getJson('/api/v1/organizacion/publica')->assertOk();
+    }
+    expect($this->withHeader('Referer', 'http://localhost')->postJson('/api/v1/login', ['email' => 'nadie@demo.test', 'password' => 'Incorrecta123456'])->status())->not->toBe(429);
+
+    for ($i = 0; $i < 15; $i++) {
+        cc($this->hugo)->getJson('/api/v1/plataforma/resumen')->assertOk();
+    }
+    cc($this->hugo)->postJson('/api/v1/plataforma/operadores', ['nombre' => 'Jazmín Ruiz', 'email' => 'jazmin@jkj.test', 'permisos' => [P::BITACORA]])->assertCreated();
+});
+
+it('se reenvía el acceso a un operador que aún no entra; a uno que ya entró, no', function () {
+    cc($this->hugo)->postJson('/api/v1/plataforma/operadores', ['nombre' => 'Jazmín Ruiz', 'email' => 'jazmin@jkj.test', 'permisos' => [P::BITACORA]])->assertCreated();
+    $jazmin = Usuario::query()->where('email', 'jazmin@jkj.test')->firstOrFail();
+    cc($this->hugo)->postJson("/api/v1/plataforma/operadores/{$jazmin->uuid}/reenviar-acceso")->assertStatus(202);
+    Notification::assertSentToTimes($jazmin, \App\Notifications\AccesoOperadorNotification::class, 2);
+    $jazmin->forceFill(['ultimo_acceso' => now()])->save();
+    cc($this->hugo)->postJson("/api/v1/plataforma/operadores/{$jazmin->uuid}/reenviar-acceso")->assertErrorDeValidacion('operador');
 });

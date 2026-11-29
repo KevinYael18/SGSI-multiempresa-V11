@@ -81,8 +81,22 @@ class InvitacionService
     public function porToken(string $token): Invitacion
     {
         $invitacion = Invitacion::query()->with(['organizacion', 'rol'])->where('token_hash', hash('sha256', $token))->first();
-        if ($invitacion === null || !$invitacion->vigente() || $invitacion->organizacion === null) {
+        if ($invitacion === null || $invitacion->organizacion === null) {
             throw ValidationException::withMessages(['token' => 'La invitación no es válida, ya se usó, se revocó o venció.']);
+        }
+        // Quien tiene el enlace ya conoce la invitación: se le dice exactamente qué pasó.
+        if ($invitacion->aceptada_en !== null) {
+            throw ValidationException::withMessages(['token' => 'Esta invitación ya se aceptó. Inicia sesión con tu cuenta para entrar.']);
+        }
+        if ($invitacion->revocada_en !== null) {
+            $hayMasReciente = Invitacion::query()->where('organizacion_id', $invitacion->organizacion_id)->where('email', $invitacion->email)
+                ->whereKeyNot($invitacion->id)->whereNull('aceptada_en')->whereNull('revocada_en')->where('expira_en', '>', now())->exists();
+            throw ValidationException::withMessages(['token' => $hayMasReciente
+                ? 'Este enlace se reemplazó por una invitación más reciente. Abre el último correo de invitación que recibiste.'
+                : 'Esta invitación se canceló. Pide a quien te invitó que te envíe una nueva.']);
+        }
+        if (!$invitacion->vigente()) {
+            throw ValidationException::withMessages(['token' => 'Esta invitación venció. Pide a quien te invitó que te la reenvíe.']);
         }
         // La invitación es válida, pero la organización aún no admite miembros: se dice
         // con claridad (solo lo ve quien tiene el enlace) y el MISMO enlace servirá después.
@@ -113,17 +127,42 @@ class InvitacionService
     {
         return DB::transaction(function () use ($token, $nombre, $password) {
             $invitacion = $this->porToken($token);
-            if (Usuario::withTrashed()->where('email', $invitacion->email)->exists()) {
-                throw ValidationException::withMessages(['token' => 'Ya existe una cuenta con este correo: inicia sesión para aceptar la invitación.']);
+            $existente = Usuario::withTrashed()->where('email', $invitacion->email)->lockForUpdate()->first();
+            if ($existente !== null && !$this->cuentaSinEstrenar($existente)) {
+                throw ValidationException::withMessages(['token' => 'Ya existe una cuenta con este correo: inicia sesión para aceptar la invitación. Si no recuerdas tu contraseña, usa «¿Olvidaste tu contraseña?».']);
+            }
+            if ($existente !== null) {
+                // Cuenta creada por otra vía (p. ej. alta de operador) que su dueño nunca usó: el enlace
+                // llegó a su correo (igual que un restablecimiento), así que aquí crea su contraseña.
+                $existente->forceFill(['password_hash' => Hash::make($password), 'ultimo_acceso' => now()])->save();
+                Bitacora::registrar('usuarios', $existente->id, $existente->id, 'update', ['evento' => 'password_creada_por_invitacion']);
+                $this->completar($invitacion, $existente);
+
+                return $existente;
             }
             $usuario = Usuario::query()->create([
                 'nombre' => $nombre, 'email' => $invitacion->email, 'password_hash' => Hash::make($password),
                 'rol_id' => $invitacion->rol_id, 'estado' => EstadoUsuario::Activo->value,
             ]);
+            $usuario->forceFill(['ultimo_acceso' => now()])->save();
             $this->completar($invitacion, $usuario);
 
             return $usuario;
         });
+    }
+
+    /** Cuenta activa que su dueño aún no ha usado (nunca inició sesión) y sin 2FA. */
+    private function cuentaSinEstrenar(Usuario $usuario): bool
+    {
+        return !$usuario->trashed() && $usuario->estado === EstadoUsuario::Activo
+            && $usuario->ultimo_acceso === null && !$usuario->tieneDosFactores();
+    }
+
+    /** ¿Tiene esta persona una invitación vigente a esa organización? (para entrar por su portal y aceptarla). */
+    public static function tieneInvitacionVigente(Usuario $usuario, Organizacion $organizacion): bool
+    {
+        return Invitacion::query()->where('organizacion_id', $organizacion->id)->where('email', mb_strtolower($usuario->email))
+            ->whereNull('aceptada_en')->whereNull('revocada_en')->where('expira_en', '>', now())->exists();
     }
 
     private function completar(Invitacion $invitacion, Usuario $usuario): Membresia

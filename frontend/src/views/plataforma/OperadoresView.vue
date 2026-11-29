@@ -22,7 +22,7 @@
         </div>
         <ul class="op__datos">
           <li><AppIcon name="candado" :size="14" />{{ o.dos_factores ? 'Verificación en dos pasos activa' : 'Sin verificación en dos pasos (no puede usar el panel)' }}</li>
-          <li><AppIcon name="reloj" :size="14" />Último acceso: {{ haceCuanto(o.ultimo_acceso) }}</li>
+          <li><AppIcon name="reloj" :size="14" />{{ o.pendiente_de_activar ? 'Aún no crea su contraseña ni ha entrado' : `Último acceso: ${haceCuanto(o.ultimo_acceso)}` }}</li>
           <li><AppIcon name="calendario" :size="14" />Alta: {{ fechaCorta(o.creado_en) }}<template v-if="o.creado_por"> · por {{ o.creado_por }}</template></li>
         </ul>
         <div class="op__permisos">
@@ -32,6 +32,7 @@
           <AppButton tamano="sm" variante="secundaria" @click="abrirPermisos(o)">Permisos</AppButton>
           <AppButton v-if="o.activo && o.uuid !== miUuid" tamano="sm" variante="fantasma" @click="confirmando = o">Deshabilitar</AppButton>
           <AppButton v-if="!o.activo" tamano="sm" :cargando="ocupado === o.uuid" @click="habilitar(o)">Habilitar</AppButton>
+          <AppButton v-if="o.activo && o.pendiente_de_activar" tamano="sm" variante="fantasma" :cargando="ocupado === o.uuid" @click="reenviarAcceso(o)">Reenviar acceso</AppButton>
           <RouterLink v-if="auth.puedePlataforma('bitacora.ver')" class="op__enlace" :to="{ name: 'plataforma.bitacora', query: { operador: o.uuid } }">Ver sus acciones</RouterLink>
         </div>
       </article>
@@ -159,6 +160,17 @@ async function deshabilitar(o) {
         toast.exito(`${o.nombre} ya no tiene acceso al Centro de Control.`);
         confirmando.value = null;
         await cargar();
+    } catch (e) {
+        toast.error(mensajeDe(e));
+    } finally {
+        ocupado.value = null;
+    }
+}
+async function reenviarAcceso(o) {
+    ocupado.value = o.uuid;
+    try {
+        await plataformaApi.reenviarAccesoOperador(o.uuid);
+        toast.exito(`Se envió de nuevo a ${o.email} el enlace para crear su contraseña.`);
     } catch (e) {
         toast.error(mensajeDe(e));
     } finally {

@@ -19,6 +19,7 @@ export default {
     permisosOperador: (uuid, permisos) => http.put(`/v1/plataforma/operadores/${uuid}/permisos`, { permisos }),
     habilitarOperador: (uuid) => http.post(`/v1/plataforma/operadores/${uuid}/habilitar`),
     deshabilitarOperador: (uuid) => http.post(`/v1/plataforma/operadores/${uuid}/deshabilitar`),
+    reenviarAccesoOperador: (uuid) => http.post(`/v1/plataforma/operadores/${uuid}/reenviar-acceso`),
     // App Android de cada organización (la publica SOLO la plataforma).
     appAndroid: (uuid) => http.get(`/v1/plataforma/organizaciones/${uuid}/app-android`),
     publicarAppAndroid: (uuid, archivo, version) => {

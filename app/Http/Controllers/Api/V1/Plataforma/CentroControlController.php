@@ -101,6 +101,13 @@ class CentroControlController extends Controller
         return response()->json(['data' => $this->operadores->cambiarActivo($this->usuario($uuid), false, $request->user())]);
     }
 
+    public function reenviarAccesoOperador(Request $request, string $uuid): JsonResponse
+    {
+        $this->operadores->reenviarAcceso($this->usuario($uuid), $request->user());
+
+        return response()->json(['data' => ['mensaje' => 'Se envió de nuevo el correo con el enlace para crear su contraseña.']], 202);
+    }
+
     private function usuario(string $uuid): Usuario
     {
         return Usuario::query()->where('uuid', $uuid)->firstOrFail();

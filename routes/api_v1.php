@@ -44,7 +44,10 @@ use App\Http\Controllers\Api\V1\IaConversacionController;
 Route::prefix('v1')->group(function () {
         // Plataforma configurable — datos PÚBLICOS de la marca (login, título, favicon,
         // correos). Solo nombre, logos y tema: nada sensible. Ver docs/plataforma.
-        Route::middleware('throttle:120,1')->group(function () {
+        // Cada límite tiene SU contador (3.er parámetro): sin él, Laravel suma en un mismo
+        // contador por usuario/IP todas las rutas con throttle:N,M y el login se agotaba
+        // con las peticiones normales de la marca (falso «demasiadas solicitudes»).
+        Route::middleware('throttle:600,1,marca-publica')->group(function () {
             Route::get('/organizacion/publica', [OrganizacionController::class, 'publica']);
             Route::get('/organizacion/tema.css', [OrganizacionController::class, 'tema']);
             // Multiempresa: PWA propia de cada organización (manifiesto e icono desde su logo).
@@ -72,11 +75,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/recuperacion-2fa/cancelar', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresController::class, 'cancelar'])
            ->middleware('throttle:recuperacion-validar');
         Route::post('/login', [AuthController::class, 'login'])
-           ->middleware(['throttle:10,1', \Illuminate\Session\Middleware\StartSession::class]);
+           ->middleware(['throttle:10,1,login', \Illuminate\Session\Middleware\StartSession::class]);
         // Segundo paso (2FA): además del límite por IP, el controlador anula el
         // primer paso tras 5 códigos incorrectos.
         Route::post('/login/2fa', [AuthController::class, 'verificarDosFactores'])
-           ->middleware(['throttle:10,1', \Illuminate\Session\Middleware\StartSession::class]);
+           ->middleware(['throttle:10,1,login-2fa', \Illuminate\Session\Middleware\StartSession::class]);
 
         // Multiempresa F1: sesión sin organización exigida (diseño §11.3). Aquí se
         // consulta el contexto (/me), se elige la organización o se cierra la sesión
@@ -85,7 +88,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/contexto/organizacion', [\App\Http\Controllers\Api\V1\ContextoOrganizacionController::class, 'cambiar'])
-                ->middleware('throttle:30,1');
+                ->middleware('throttle:30,1,contexto-organizacion');
             // Centro de Control: un operador nuevo (sin organización) activa aquí su 2FA, requisito
             // del panel. Siempre sobre la propia cuenta y con su contraseña (ConfirmarPasswordRequest).
             Route::middleware('throttle:perfil-2fa')->group(function () {
@@ -93,16 +96,16 @@ Route::prefix('v1')->group(function () {
                 Route::post('/perfil/2fa/confirmar', [DosFactoresController::class, 'confirmar']);
             });
             // F2 (MT-05): aceptar una invitación (puede no tener aún organización activa).
-            Route::post('/invitaciones/aceptar', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'aceptar'])->middleware('throttle:30,1');
+            Route::post('/invitaciones/aceptar', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'aceptar'])->middleware('throttle:30,1,invitaciones-aceptar');
             // F6 (ARC-01): foto de perfil privada; la propia siempre (incluso sin organización
             // activa o durante el enrolamiento 2FA), la de otros solo si comparten la organización activa.
             Route::get('/usuarios/{uuid}/foto', [\App\Http\Controllers\Api\V1\FotoPerfilController::class, 'show'])
-                ->whereUuid('uuid')->middleware('throttle:240,1');
+                ->whereUuid('uuid')->middleware('throttle:240,1,usuarios-foto');
         });
 
         // Multiempresa F2 (ADR-04): plataforma. Solo operadores activos con 2FA; sin
         // organización activa y sin Gate::before organizacional.
-        Route::prefix('plataforma')->middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\EsOperadorPlataforma::class, 'throttle:60,1'])->group(function () {
+        Route::prefix('plataforma')->middleware(['auth:sanctum', \App\Http\Middleware\AsegurarCuentaActiva::class, \App\Http\Middleware\EsOperadorPlataforma::class, 'throttle:180,1,plataforma'])->group(function () {
             // Centro de Control: cada acción exige además el permiso explícito del operador.
             $P = fn (string $permiso) => \App\Http\Middleware\PermisoPlataforma::class . ':' . $permiso;
             $OP = \App\Http\Controllers\Api\V1\Plataforma\OrganizacionPlataformaController::class;
@@ -128,7 +131,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/bitacora', [$OP, 'bitacora'])->middleware($P($permisos::BITACORA));
             // App Android de cada organización: la publica SOLO la plataforma.
             Route::get('/organizaciones/{uuid}/app-android', [$OP, 'appAndroid'])->whereUuid('uuid');
-            Route::post('/organizaciones/{uuid}/app-android', [$OP, 'publicarAppAndroid'])->whereUuid('uuid')->middleware(['throttle:10,1', $P($permisos::CONFIGURAR_ORGANIZACIONES)]);
+            Route::post('/organizaciones/{uuid}/app-android', [$OP, 'publicarAppAndroid'])->whereUuid('uuid')->middleware(['throttle:10,1,organizaciones-app-android', $P($permisos::CONFIGURAR_ORGANIZACIONES)]);
             // Módulos de cada organización: los decide SOLO la plataforma.
             Route::get('/organizaciones/{uuid}/modulos', [$OP, 'modulos'])->whereUuid('uuid');
             Route::get('/organizaciones/{uuid}/modulos/{clave}/impacto', [$OP, 'impactoModulo'])->whereUuid('uuid');
@@ -143,10 +146,11 @@ Route::prefix('v1')->group(function () {
             // Operadores de plataforma: alta PRIVADA y permisos (nunca por invitación de organización).
             Route::middleware($P($permisos::OPERADORES))->group(function () use ($CC) {
                 Route::get('/operadores', [$CC, 'operadores']);
-                Route::post('/operadores', [$CC, 'crearOperador'])->middleware('throttle:10,1');
+                Route::post('/operadores', [$CC, 'crearOperador'])->middleware('throttle:10,1,operadores');
                 Route::put('/operadores/{uuid}/permisos', [$CC, 'permisosOperador'])->whereUuid('uuid');
                 Route::post('/operadores/{uuid}/habilitar', [$CC, 'habilitarOperador'])->whereUuid('uuid');
                 Route::post('/operadores/{uuid}/deshabilitar', [$CC, 'deshabilitarOperador'])->whereUuid('uuid');
+                Route::post('/operadores/{uuid}/reenviar-acceso', [$CC, 'reenviarAccesoOperador'])->whereUuid('uuid')->middleware('throttle:6,1,operadores-reenviar');
             });
         });
 
@@ -161,23 +165,23 @@ Route::prefix('v1')->group(function () {
         //      todo lo demás: Gate 'gestionar-configuracion' = Administrador) ----
         Route::get('/organizacion/contexto', [OrganizacionController::class, 'contexto']);
         Route::get('/organizacion', [OrganizacionController::class, 'show']);
-        Route::put('/organizacion', [OrganizacionController::class, 'update'])->middleware('throttle:30,1');
+        Route::put('/organizacion', [OrganizacionController::class, 'update'])->middleware('throttle:30,1,organizacion');
         Route::patch('/organizacion/asistente', [OrganizacionController::class, 'avanzarAsistente']);
         Route::post('/organizacion/asistente/finalizar', [OrganizacionController::class, 'finalizarAsistente']);
         Route::get('/organizacion/marca', [MarcaController::class, 'show']);
-        Route::post('/organizacion/marca/logo', [MarcaController::class, 'analizarLogo'])->middleware('throttle:10,1');
-        Route::post('/organizacion/marca/previsualizar', [MarcaController::class, 'previsualizar'])->middleware('throttle:120,1');
-        Route::patch('/organizacion/marca/borrador', [MarcaController::class, 'editarBorrador'])->middleware('throttle:60,1');
+        Route::post('/organizacion/marca/logo', [MarcaController::class, 'analizarLogo'])->middleware('throttle:10,1,organizacion-marca-logo');
+        Route::post('/organizacion/marca/previsualizar', [MarcaController::class, 'previsualizar'])->middleware('throttle:120,1,organizacion-marca-previsualizar');
+        Route::patch('/organizacion/marca/borrador', [MarcaController::class, 'editarBorrador'])->middleware('throttle:60,1,organizacion-marca-borrador');
         Route::delete('/organizacion/marca/borrador', [MarcaController::class, 'descartarBorrador']);
         Route::get('/organizacion/marca/borrador/logo/{variante}', [OrganizacionController::class, 'logoBorrador'])
             ->whereIn('variante', \App\Support\Marca\ProcesadorLogo::VARIANTES);
-        Route::post('/organizacion/marca/aplicar', [MarcaController::class, 'aplicar'])->middleware('throttle:10,1');
+        Route::post('/organizacion/marca/aplicar', [MarcaController::class, 'aplicar'])->middleware('throttle:10,1,organizacion-marca-aplicar');
         Route::get('/organizacion/marca/historial', [MarcaController::class, 'historial']);
-        Route::post('/organizacion/marca/revertir/{marca}', [MarcaController::class, 'revertir'])->whereNumber('marca')->middleware('throttle:10,1');
-        Route::post('/organizacion/marca/restablecer', [MarcaController::class, 'restablecer'])->middleware('throttle:10,1');
+        Route::post('/organizacion/marca/revertir/{marca}', [MarcaController::class, 'revertir'])->whereNumber('marca')->middleware('throttle:10,1,organizacion-marca-revertir-marca');
+        Route::post('/organizacion/marca/restablecer', [MarcaController::class, 'restablecer'])->middleware('throttle:10,1,organizacion-marca-restablecer');
         Route::get('/organizacion/modulos', [ModuloController::class, 'index']);
         Route::get('/organizacion/modulos/{clave}/impacto', [ModuloController::class, 'impacto']);
-        Route::patch('/organizacion/modulos/{clave}', [ModuloController::class, 'update'])->middleware('throttle:30,1');
+        Route::patch('/organizacion/modulos/{clave}', [ModuloController::class, 'update'])->middleware('throttle:30,1,organizacion-modulos-clave');
         Route::get('/organizacion/unidades', [UnidadOrganizacionalController::class, 'index']);
         Route::post('/organizacion/unidades', [UnidadOrganizacionalController::class, 'store']);
         Route::put('/organizacion/unidades/{departamento}', [UnidadOrganizacionalController::class, 'update']);
@@ -199,7 +203,7 @@ Route::prefix('v1')->group(function () {
 
         // Rutas fijas de activos ANTES de apiResource (si no, /activos/{activo} las capturaría).
         Route::get('/activos/tipos-tecnicos', [\App\Http\Controllers\Api\V1\TiposActivoController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':activos');
-        Route::get('/activos/reconocer', [\App\Http\Controllers\Api\V1\TiposActivoController::class, 'reconocer'])->middleware('throttle:120,1')->middleware(AsegurarModuloActivo::class . ':activos');
+        Route::get('/activos/reconocer', [\App\Http\Controllers\Api\V1\TiposActivoController::class, 'reconocer'])->middleware('throttle:120,1,activos-reconocer')->middleware(AsegurarModuloActivo::class . ':activos');
                 Route::apiResource('activos', ActivoController::class)->middleware(AsegurarModuloActivo::class . ':activos');
         Route::get('/activos/{activo}/qr', ActivoQrController::class)->middleware(AsegurarModuloActivo::class . ':activos');
         Route::get('/riesgos/impacto-sugerido', [RiesgoController::class, 'impactoSugerido'])->middleware(AsegurarModuloActivo::class . ':riesgos');
@@ -229,14 +233,14 @@ Route::prefix('v1')->group(function () {
         Route::delete('/ia/conocimiento/{uuid}', [IaConocimientoController::class, 'destroy'])->whereUuid('uuid')->middleware(AsegurarModuloActivo::class . ':asistente_ia');
 
         Route::get('/incidentes', [IncidenteController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':incidentes');
-        Route::post('/incidentes', [IncidenteController::class, 'store'])->middleware('throttle:20,1')->middleware(AsegurarModuloActivo::class . ':incidentes');
+        Route::post('/incidentes', [IncidenteController::class, 'store'])->middleware('throttle:20,1,incidentes')->middleware(AsegurarModuloActivo::class . ':incidentes');
         Route::get('/incidentes/{incidente}', [IncidenteController::class, 'show'])->middleware(AsegurarModuloActivo::class . ':incidentes');
         Route::put('/incidentes/{incidente}', [IncidenteController::class, 'update'])->middleware(AsegurarModuloActivo::class . ':incidentes');
         Route::delete('/incidentes/{incidente}', [IncidenteController::class, 'destroy'])->middleware(AsegurarModuloActivo::class . ':incidentes');
         Route::patch('/incidentes/{incidente}/estado', [IncidenteController::class, 'cambiarEstado'])->middleware(AsegurarModuloActivo::class . ':incidentes');
 
         Route::get('/evidencias/{evidencia}/descargar', [EvidenciaController::class, 'descargar'])->middleware(AsegurarModuloActivo::class);
-        Route::get('/evidencias/{evidencia}/verificar', [EvidenciaController::class, 'verificar'])->middleware('throttle:30,1')->middleware(AsegurarModuloActivo::class);
+        Route::get('/evidencias/{evidencia}/verificar', [EvidenciaController::class, 'verificar'])->middleware('throttle:30,1,evidencias-evidencia-verificar')->middleware(AsegurarModuloActivo::class);
 
         Route::get('/auditorias', [AuditoriaController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':auditorias');
         Route::post('/auditorias', [AuditoriaController::class, 'store'])->middleware(AsegurarModuloActivo::class . ':auditorias');
@@ -249,9 +253,9 @@ Route::prefix('v1')->group(function () {
         Route::patch('/acciones-correctivas/{accion_correctiva}/cerrar', [AccionCorrectivaController::class, 'cerrar'])->middleware(AsegurarModuloActivo::class . ':auditorias');
 
         Route::get('/documentos', [DocumentoController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':documentos');
-        Route::post('/documentos', [DocumentoController::class, 'store'])->middleware('throttle:20,1')->middleware(AsegurarModuloActivo::class . ':documentos');
+        Route::post('/documentos', [DocumentoController::class, 'store'])->middleware('throttle:20,1,documentos')->middleware(AsegurarModuloActivo::class . ':documentos');
         Route::get('/documentos/{documento}', [DocumentoController::class, 'show'])->middleware(AsegurarModuloActivo::class . ':documentos');
-        Route::post('/documentos/{documento}/versiones', [DocumentoController::class, 'nuevaVersion'])->middleware('throttle:20,1')->middleware(AsegurarModuloActivo::class . ':documentos');
+        Route::post('/documentos/{documento}/versiones', [DocumentoController::class, 'nuevaVersion'])->middleware('throttle:20,1,documentos-documento-versiones')->middleware(AsegurarModuloActivo::class . ':documentos');
         Route::patch('/documentos/{documento}/estado', [DocumentoController::class, 'cambiarEstado'])->middleware(AsegurarModuloActivo::class . ':documentos');
         Route::put('/documentos/{documento}', [DocumentoController::class, 'update'])->middleware(AsegurarModuloActivo::class . ':documentos');
         Route::delete('/documentos/{documento}', [DocumentoController::class, 'destroy'])->middleware(AsegurarModuloActivo::class . ':documentos');
@@ -264,22 +268,22 @@ Route::prefix('v1')->group(function () {
         // F9b: la organización aprueba, rechaza o revoca los accesos de soporte a sus datos.
         // App Android de ESTA organización (solo la suya).
         Route::get('/organizacion/app-android', [\App\Http\Controllers\Api\V1\AppMovilController::class, 'show']);
-        Route::get('/organizacion/app-android/descargar', [\App\Http\Controllers\Api\V1\AppMovilController::class, 'descargar'])->middleware('throttle:20,1');
+        Route::get('/organizacion/app-android/descargar', [\App\Http\Controllers\Api\V1\AppMovilController::class, 'descargar'])->middleware('throttle:20,1,organizacion-app-android-descargar');
         Route::get('/organizacion/accesos-soporte', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'index']);
-        Route::post('/organizacion/accesos-soporte/{uuid}/aprobar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'aprobar'])->whereUuid('uuid')->middleware('throttle:30,1');
-        Route::post('/organizacion/accesos-soporte/{uuid}/rechazar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'rechazar'])->whereUuid('uuid')->middleware('throttle:30,1');
-        Route::post('/organizacion/accesos-soporte/{uuid}/revocar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'revocar'])->whereUuid('uuid')->middleware('throttle:30,1');
+        Route::post('/organizacion/accesos-soporte/{uuid}/aprobar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'aprobar'])->whereUuid('uuid')->middleware('throttle:30,1,organizacion-accesos-soporte-aprobar');
+        Route::post('/organizacion/accesos-soporte/{uuid}/rechazar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'rechazar'])->whereUuid('uuid')->middleware('throttle:30,1,organizacion-accesos-soporte-rechazar');
+        Route::post('/organizacion/accesos-soporte/{uuid}/revocar', [\App\Http\Controllers\Api\V1\AccesoSoporteController::class, 'revocar'])->whereUuid('uuid')->middleware('throttle:30,1,organizacion-accesos-soporte-revocar');
         Route::get('/notificaciones/no-leidas/conteo', [NotificacionController::class, 'contarNoLeidas']);
         Route::get('/notificaciones/no-leidas/por-organizacion', [NotificacionController::class, 'resumenOrganizaciones']); // F7 (NOT-02)
         Route::patch('/notificaciones/{notificacion}/leida', [NotificacionController::class, 'marcarLeida']);
         Route::post('/notificaciones/marcar-todas-leidas', [NotificacionController::class, 'marcarTodasLeidas']);
 
         // Notificaciones push (Web Push) del dispositivo actual.
-        Route::middleware('throttle:20,1')->group(function () {
+        Route::middleware('throttle:20,1,push')->group(function () {
             Route::get('/push/clave-publica', [PushSuscripcionController::class, 'clavePublica']);
             Route::post('/push/suscripciones', [PushSuscripcionController::class, 'guardar']);
             Route::delete('/push/suscripciones', [PushSuscripcionController::class, 'eliminar']);
-            Route::post('/push/prueba', [PushSuscripcionController::class, 'prueba'])->middleware('throttle:3,1');
+            Route::post('/push/prueba', [PushSuscripcionController::class, 'prueba'])->middleware('throttle:3,1,push-prueba');
         });
 
         Route::get('/dashboard', [DashboardController::class, 'index']);
@@ -321,8 +325,8 @@ Route::prefix('v1')->group(function () {
         // Rutas fijas ANTES de /computadoras/{computadora} para que no colisionen.
         Route::get('/computadoras/exportar.xlsx', [ComputadoraController::class, 'exportar'])->middleware(AsegurarModuloActivo::class . ':inventario');
         Route::get('/computadoras/plantilla.xlsx', [ComputadoraController::class, 'plantilla'])->middleware(AsegurarModuloActivo::class . ':inventario');
-        Route::post('/computadoras/importar/analizar', [ComputadoraController::class, 'analizarImportacion'])->middleware('throttle:20,1')->middleware(AsegurarModuloActivo::class . ':inventario');
-        Route::post('/computadoras/importar', [ComputadoraController::class, 'importar'])->middleware('throttle:10,1')->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/computadoras/importar/analizar', [ComputadoraController::class, 'analizarImportacion'])->middleware('throttle:20,1,computadoras-importar-analizar')->middleware(AsegurarModuloActivo::class . ':inventario');
+        Route::post('/computadoras/importar', [ComputadoraController::class, 'importar'])->middleware('throttle:10,1,computadoras-importar')->middleware(AsegurarModuloActivo::class . ':inventario');
         Route::get('/computadoras', [ComputadoraController::class, 'index'])->middleware(AsegurarModuloActivo::class . ':inventario');
         Route::post('/computadoras', [ComputadoraController::class, 'store'])->middleware(AsegurarModuloActivo::class . ':inventario');
         Route::get('/computadoras/{computadora}', [ComputadoraController::class, 'show'])->middleware(AsegurarModuloActivo::class . ':inventario');
@@ -353,7 +357,7 @@ Route::prefix('v1')->group(function () {
         Route::patch('/usuarios/{usuario}/revocar', [UsuarioController::class, 'revocar']);
         // F2 (MT-05): invitaciones de la organización activa.
         Route::get('/organizacion/invitaciones', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'index']);
-        Route::post('/organizacion/invitaciones', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'store'])->middleware('throttle:30,1');
+        Route::post('/organizacion/invitaciones', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'store'])->middleware('throttle:30,1,organizacion-invitaciones');
         Route::delete('/organizacion/invitaciones/{uuid}', [\App\Http\Controllers\Api\V1\InvitacionController::class, 'destroy'])->whereUuid('uuid');
         // F2 (ADR-21): atestación de recuperaciones de 2FA por el administrador de la organización.
         Route::get('/organizacion/recuperaciones-2fa', [\App\Http\Controllers\Api\V1\RecuperacionDosFactoresOrganizacionController::class, 'index']);

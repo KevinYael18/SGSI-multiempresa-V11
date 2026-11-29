@@ -25,6 +25,7 @@ export const EVENTOS = {
     operador_habilitado: 'Operador habilitado',
     operador_deshabilitado: 'Operador deshabilitado',
     operador_permisos_cambiados: 'Permisos de operador modificados',
+    operador_acceso_reenviado: 'Acceso de operador reenviado',
     soporte_solicitado: 'Soporte solicitado',
     soporte_aprobado: 'Soporte aprobado',
     soporte_rechazado: 'Soporte rechazado',

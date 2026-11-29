@@ -44,7 +44,13 @@ final class PortalOrganizacion
             return true;
         }
 
-        return $portal->slug === self::INSTALACION && $usuario->esOperadorPlataforma();
+        if ($portal->slug === self::INSTALACION && $usuario->esOperadorPlataforma()) {
+            return true;
+        }
+
+        // Invitada a esta organización (aún no miembro): entra por su portal para aceptar la
+        // invitación (o recuperar su contraseña). Sin membresía no ve datos: solo puede aceptar.
+        return $portal->esOperable() && \App\Services\Organizacion\InvitacionService::tieneInvitacionVigente($usuario, $portal);
     }
 
     public static function fijar(Request $request, Organizacion $portal): void

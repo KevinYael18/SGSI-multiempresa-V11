@@ -112,7 +112,8 @@ it('sin cuenta: se crea con el correo invitado y queda como miembro de B solamen
     expect($nueva->membresias()->pluck('organizacion_id')->all())->toBe([$this->orgB->id]);
 });
 
-it('registrar con un correo que ya tiene cuenta exige iniciar sesión (no crea otra cuenta)', function () {
+it('registrar con un correo que ya tiene cuenta EN USO exige iniciar sesión (no crea otra cuenta)', function () {
+    $this->beto->forceFill(['ultimo_acceso' => now()])->save(); // ya inició sesión alguna vez
     mt2iInvitar('beto@demo.test', $this->rolesB[PlantillasRoles::CONSULTA])->assertStatus(202);
     $this->postJson('/api/v1/invitaciones/registrar', ['token' => mt2iToken('beto@demo.test'), 'nombre' => 'Otro', 'password' => 'ClaveSegura2026!'])
         ->assertStatus(422);

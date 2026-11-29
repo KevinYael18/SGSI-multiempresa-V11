@@ -19,7 +19,7 @@
 
       <!-- 3. Formulario de nueva contraseña -->
       <div v-else-if="estado === 'formulario'" key="formulario" class="paso">
-        <h1>Crea tu nueva contraseña</h1>
+        <h1>{{ bienvenida ? 'Crea tu contraseña' : 'Crea tu nueva contraseña' }}</h1>
         <p class="descripcion">Cuenta: <strong class="cuenta">{{ email }}</strong></p>
 
         <form novalidate @submit.prevent="restablecer">
@@ -103,6 +103,7 @@ const router = useRouter();
 // Multiempresa: el enlace del correo trae el portal (org) de la organización desde la que se pidió.
 if (typeof route.query.org === 'string') useOrganizacionStore().cargarPublica(fijarPortal(route.query.org));
 const token = typeof route.query.token === 'string' ? route.query.token : '';
+const bienvenida = route.query.bienvenida === '1'; // cuenta nueva (p. ej. operador de plataforma)
 const email = typeof route.query.email === 'string' ? route.query.email : '';
 
 const estado = ref('verificando'); // verificando | invalido | formulario | listo

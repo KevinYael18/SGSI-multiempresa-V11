@@ -79,8 +79,10 @@ class RepositoryServiceProvider extends ServiceProvider
 
         // Multiempresa F7 (ADR-22): solo se confía en el CIDR configurado, nunca en '*'
         // (sustituye al `trustProxies` del esqueleto; aquí la configuración ya está cargada).
-        $proxies = array_values(array_filter(array_map('trim', explode(',', (string) config('sgsi.proxies_confianza'))),
-            fn (string $p) => $p !== '' && $p !== '*' && $p !== '**'));
+        $proxies = array_values(array_filter(
+            array_map('trim', explode(',', (string) config('sgsi.proxies_confianza'))),
+            fn (string $p) => $p !== '' && $p !== '*' && $p !== '**'
+        ));
         \Illuminate\Http\Middleware\TrustProxies::at($proxies);
 
         // Multiempresa F5: la organización activa debe fijarse ANTES del route model
@@ -90,6 +92,8 @@ class RepositoryServiceProvider extends ServiceProvider
         if ($kernel instanceof \Illuminate\Foundation\Http\Kernel) {
             // Una sesión por portal: el nombre de la cookie se decide antes de StartSession.
             $kernel->prependMiddleware(\App\Http\Middleware\UsarSesionDelPortal::class);
+            // Correos pegados con caracteres invisibles (iPhone): se limpian antes de validar.
+            $kernel->pushMiddleware(\App\Http\Middleware\LimpiarCorreos::class);
             $kernel->addToMiddlewarePriorityBefore(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\AsegurarCuentaActiva::class);
             $kernel->addToMiddlewarePriorityBefore(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ResolverOrganizacionActiva::class);
         }

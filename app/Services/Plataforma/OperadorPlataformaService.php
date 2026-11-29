@@ -57,6 +57,7 @@ final class OperadorPlataformaService
             'creado_en' => $o->created_at?->toIso8601String(),
             'creado_por' => $o->creador?->nombre,
             'ultimo_acceso' => $u->ultimo_acceso?->toIso8601String(),
+            'pendiente_de_activar' => $u->ultimo_acceso === null,
             'desactivado_en' => $o->desactivado_en?->toIso8601String(),
         ];
     }
@@ -107,8 +108,7 @@ final class OperadorPlataformaService
         });
 
         if ($nueva) {
-            // Enlace para crear su contraseña, con la identidad de la organización de la instalación.
-            $this->contexto->ejecutarEn($this->instalacion(), fn () => Password::broker()->sendResetLink(['email' => $email]));
+            $this->enviarAcceso($operador->usuario()->firstOrFail());
         }
 
         return ['operador' => $this->describir($operador->refresh()->load('usuario', 'creador')), 'cuenta_nueva' => $nueva];
@@ -154,6 +154,30 @@ final class OperadorPlataformaService
             $this->registrar($operador, $actor, $activo ? 'operador_habilitado' : 'operador_deshabilitado', []);
 
             return $this->describir($operador->refresh()->load('usuario', 'creador'));
+        });
+    }
+
+    /**
+     * Reenvía el correo de bienvenida (enlace nuevo para crear la contraseña). Solo a una
+     * cuenta que nunca ha iniciado sesión: una cuenta en uso recupera su contraseña sola.
+     */
+    public function reenviarAcceso(Usuario $objetivo, Usuario $actor): void
+    {
+        $operador = OperadorPlataforma::query()->where('usuario_id', $objetivo->id)->where('activo', true)->first()
+            ?? throw ValidationException::withMessages(['operador' => 'Ese operador no está habilitado.']);
+        if ($objetivo->ultimo_acceso !== null) {
+            throw ValidationException::withMessages(['operador' => 'Esa cuenta ya se usó: si olvidó su contraseña, que use «¿Olvidaste tu contraseña?» en el inicio de sesión.']);
+        }
+        $this->enviarAcceso($objetivo);
+        $this->registrar($operador, $actor, 'operador_acceso_reenviado', []);
+    }
+
+    private function enviarAcceso(Usuario $usuario): void
+    {
+        $org = $this->instalacion();
+        $this->contexto->ejecutarEn($org, function () use ($usuario, $org) {
+            $token = Password::broker()->createToken($usuario);
+            $usuario->notify(new \App\Notifications\AccesoOperadorNotification($token, $org->nombre, $org->slug));
         });
     }
 
